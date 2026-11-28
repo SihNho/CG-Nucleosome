@@ -23,6 +23,6 @@ $a = @("run", "--rm", "--gpus", "device=$Gpu",
        "-e", "CG_COMMIT=$Commit", "-e", "CG_IMAGE=$Tag", "-e", "CG_HOST=$env:COMPUTERNAME", "-e", "CG_GPU_INDEX=$Gpu")
 if ($Data) { $a += @("-v", "${Data}:/work/data:ro") }
 if ($env:X3DNA_HOST -and (Test-Path $env:X3DNA_HOST)) { $a += @("-v", "$($env:X3DNA_HOST):/opt/x3dna:ro") }
-$a += @($Tag, "micromamba", "run", "-n", "base") + $Cmd
+$a += @($Tag) + $Cmd   # the image entrypoint activates the base env
 & docker @a
 exit $LASTEXITCODE
