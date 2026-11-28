@@ -21,6 +21,9 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $a = @("run", "--rm", "--gpus", "device=$Gpu",
        "-v", "${Repo}:/work/repo", "-v", "${Out}:/work/out",
        "-e", "CG_COMMIT=$Commit", "-e", "CG_IMAGE=$Tag", "-e", "CG_HOST=$env:COMPUTERNAME", "-e", "CG_GPU_INDEX=$Gpu")
+# Docker Desktop runs on WSL2, which exposes every GPU through /dev/dxg whatever --gpus says, so pin the GPU with
+# CUDA_VISIBLE_DEVICES (PCI bus order = nvidia-smi index). The chosen GPU is device 0 inside: pass --device 0.
+$a += @("-e", "CUDA_DEVICE_ORDER=PCI_BUS_ID", "-e", "CUDA_VISIBLE_DEVICES=$Gpu")
 if ($Data) { $a += @("-v", "${Data}:/work/data:ro") }
 if ($env:X3DNA_HOST -and (Test-Path $env:X3DNA_HOST)) { $a += @("-v", "$($env:X3DNA_HOST):/opt/x3dna:ro") }
 $a += @($Tag) + $Cmd   # the image entrypoint activates the base env

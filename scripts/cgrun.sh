@@ -31,6 +31,12 @@ mkdir -p "$OUT"
 ARGS=(--rm --gpus "device=$GPU" -u "$(id -u):$(id -g)" -e HOME=/tmp
       -v "$REPO:/work/repo" -v "$OUT:/work/out"
       -e CG_COMMIT="$COMMIT" -e CG_IMAGE="$TAG" -e CG_HOST="$(hostname)" -e CG_GPU_INDEX="$GPU")
+# GPU isolation. Native Linux: --gpus device=N shows only that GPU, as device 0 inside. WSL2: every GPU is exposed
+# through /dev/dxg whatever --gpus says, so also pin it with CUDA_VISIBLE_DEVICES (PCI bus order = nvidia-smi index).
+# Either way the chosen GPU is device 0 inside the container: always pass --device 0 / DeviceIndex 0 to the scripts.
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  ARGS+=(-e CUDA_DEVICE_ORDER=PCI_BUS_ID -e CUDA_VISIBLE_DEVICES="$GPU")
+fi
 [[ -n $DATA ]] && ARGS+=(-v "$DATA:/work/data:ro")
 X3=${X3DNA_HOST:-/opt/x3dna}; [[ -d $X3 ]] && ARGS+=(-v "$X3:/opt/x3dna:ro")
 exec docker run "${ARGS[@]}" "$TAG" "$@"
