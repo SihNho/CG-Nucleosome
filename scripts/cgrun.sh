@@ -26,7 +26,9 @@ if [[ -n $(git -C "$REPO" status --porcelain) ]]; then
     echo "uncommitted changes in $REPO; commit first or pass --dirty"; exit 3; fi
 fi
 mkdir -p "$OUT"
-ARGS=(--rm --gpus "device=$GPU" -u "$(id -u):$(id -g)"
+# Run as the host user so outputs are owned by them; HOME=/tmp because that uid has no home in the image
+# (micromamba run needs a writable ~/.cache for its lock file).
+ARGS=(--rm --gpus "device=$GPU" -u "$(id -u):$(id -g)" -e HOME=/tmp
       -v "$REPO:/work/repo" -v "$OUT:/work/out"
       -e CG_COMMIT="$COMMIT" -e CG_IMAGE="$TAG" -e CG_HOST="$(hostname)" -e CG_GPU_INDEX="$GPU")
 [[ -n $DATA ]] && ARGS+=(-v "$DATA:/work/data:ro")
