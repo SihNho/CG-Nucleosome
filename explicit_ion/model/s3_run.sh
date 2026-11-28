@@ -4,10 +4,10 @@
 # Rerunning the same command continues from the last checkpoint (the system is rebuilt, about 8 min).
 export PATH=~/miniconda3/envs/nucmd/bin:/usr/lib/wsl/lib:$PATH
 export LD_LIBRARY_PATH=/usr/lib/wsl/lib:$LD_LIBRARY_PATH
-export X3DNA=~/md_nucleosome_WT/tools/x3dna-v2.4
+export X3DNA=${X3DNA:-${CG_ROOT:-$HOME/md_nucleosome_WT}/tools/x3dna-v2.4}
 export PME="7.0,0.438742,160"
 export EQ_STEPS=300000
-W=~/md_nucleosome_WT/explicit_ion
+W=${CG_ROOT:-$HOME/md_nucleosome_WT}/explicit_ion
 RUN=$1; STEPS=$2; DEV=$3
 D=$W/array/n12_l20_Mg1mM/$RUN; mkdir -p $D
 QL=$D/queue.log

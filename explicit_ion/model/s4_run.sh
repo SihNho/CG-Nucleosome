@@ -5,9 +5,9 @@
 # Rerunning the same command continues from the last checkpoint. Exit code 3 (array opened beyond RG_MAX) is not retried.
 export PATH=~/miniconda3/envs/nucmd/bin:/usr/lib/wsl/lib:$PATH
 export LD_LIBRARY_PATH=/usr/lib/wsl/lib:$LD_LIBRARY_PATH
-export X3DNA=~/md_nucleosome_WT/tools/x3dna-v2.4
+export X3DNA=${X3DNA:-${CG_ROOT:-$HOME/md_nucleosome_WT}/tools/x3dna-v2.4}
 export EQ_STEPS=${EQ_STEPS:-300000}
-W=~/md_nucleosome_WT/explicit_ion
+W=${CG_ROOT:-$HOME/md_nucleosome_WT}/explicit_ion
 COND=$1; RUN=$2; NA=$3; MG=$4; CL=$5; BOX=$6; STEPS=$7; DEV=$8
 D=$W/array/$COND/$RUN; mkdir -p $D
 QL=$D/queue.log

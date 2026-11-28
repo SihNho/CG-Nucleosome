@@ -4,8 +4,8 @@
 # Rerunning the same command continues: finished windows are skipped, an interrupted one resumes from its checkpoint.
 export PATH=~/miniconda3/envs/nucmd/bin:/usr/lib/wsl/lib:$PATH
 export LD_LIBRARY_PATH=/usr/lib/wsl/lib:$LD_LIBRARY_PATH
-export X3DNA=~/md_nucleosome_WT/tools/x3dna-v2.4
-W=~/md_nucleosome_WT/explicit_ion
+export X3DNA=${X3DNA:-${CG_ROOT:-$HOME/md_nucleosome_WT}/tools/x3dna-v2.4}
+W=${CG_ROOT:-$HOME/md_nucleosome_WT}/explicit_ion
 COND=$1; NA=$2; MG=$3; CL=$4; BOX=$5; STEPS=$6; DEV=$7; shift 7
 mkdir -p $W/stage2/$COND
 QL=$W/stage2/$COND/queue_gpu$DEV.log

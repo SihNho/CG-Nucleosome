@@ -26,7 +26,7 @@ out = os.path.abspath(sys.argv[1]); r0 = float(sys.argv[2]); th0 = float(sys.arg
 nNa, nMg, nCl = (int(v) for v in sys.argv[4:7]); box = float(sys.argv[7]); total = int(sys.argv[8]); dev = sys.argv[9]
 thermo = sys.argv[10] if len(sys.argv) > 10 else "nh"
 KR, KTH = 0.01, 0.001
-W = os.path.expanduser("~/md_nucleosome_WT")
+W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 PROT = f"{W}/ref/Explicit_Ion_Chromatin/Examples/single_nucleosome/setup/sbm_scripts/single_nucl/smog2/nucleosome_prot.pdb"
 DNA = f"{W}/explicit_ion/stage2/inputs/nucleosome_dna_601.pdb"
 LREF = f"{W}/explicit_ion/lmp_ref"

@@ -3,7 +3,7 @@ If the authors' LAMMPS lists were built from that table, the DNA r0/theta0/phi0 
   python audit_authors_tbl.py <table openabc|authors> --ref ... --prot ... --dna ...
 """
 import os, sys, re, runpy
-W = os.path.expanduser("~/md_nucleosome_WT")
+W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 which = sys.argv.pop(1)
 if which == "authors":
     BS = f"{W}/ref/Explicit_Ion_Chromatin/Code/example_lammps_src/USER-3SPN2/utils/BaseSteps.py"

@@ -6,7 +6,7 @@ Usage: python stiff_tpl.py <outdir>
 """
 import os, sys, re, json, shutil
 import numpy as np, pandas as pd
-W = os.path.expanduser("~/md_nucleosome_WT")
+W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 sys.path.insert(0, f"{W}/explicit_ion/model_flex_v1123")
 import inputs
 from openabc.forcefields.parsers import DNA3SPN2Parser

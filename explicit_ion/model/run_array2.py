@@ -24,7 +24,7 @@ import explicit_ion_model as eim
 
 out = os.path.abspath(sys.argv[1]); arr = os.path.abspath(sys.argv[2]); N = int(sys.argv[3]); NRL = int(sys.argv[4])
 nNa, nMg, nCl = (int(v) for v in sys.argv[5:8]); box = float(sys.argv[8]); total = int(sys.argv[9]); dev = sys.argv[10]
-W = os.path.expanduser("~/md_nucleosome_WT")
+W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 LREF = f"{W}/explicit_ion/lmp_ref"
 PC = f"{LREF}/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj"
 os.makedirs(out, exist_ok=True); os.chdir(out)

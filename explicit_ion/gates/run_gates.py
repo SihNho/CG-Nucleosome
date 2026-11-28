@@ -15,7 +15,7 @@ Gates (CPU unless --cuda):
      (model/run_pair2d_rules.py): particles, n_rule_excl exact; E_before_min within 0.05 kcal/mol (mixed precision,
      provisional tolerance) of the 3080 value.  Uses about one minute of GPU time for the minimisation.
 Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  X3DNA must point to x3dna v2.4.
-The model scripts still hard-code ~/md_nucleosome_WT, so the gates refuse to run unless that path resolves to CG_ROOT.
+Every script reads CG_ROOT (same default), and this script exports the resolved CG_ROOT to the steps it runs.
 Output: $CG_OUT (default $CG_ROOT/gates_out)/gates_<tag>_<host>.json.  --make-ref writes the reference files instead.
 """
 import os, sys, json, re, hashlib, argparse, subprocess, platform, shutil, tempfile, time
@@ -28,8 +28,7 @@ a = ap.parse_args()
 gates = a.gates.split(",") + (["d"] if a.cuda and "d" not in a.gates else [])
 
 ROOT = os.path.realpath(os.path.expanduser(os.environ.get("CG_ROOT", "~/md_nucleosome_WT")))
-if os.path.realpath(os.path.expanduser("~/md_nucleosome_WT")) != ROOT:
-    sys.exit(f"~/md_nucleosome_WT must resolve to CG_ROOT={ROOT} (model scripts hard-code it); add a symlink")
+os.environ["CG_ROOT"] = ROOT
 E = f"{ROOT}/explicit_ion"
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF = f"{HERE}/ref_mdpc"

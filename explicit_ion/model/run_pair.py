@@ -19,10 +19,10 @@ import explicit_ion_model as eim
 out = os.path.abspath(sys.argv[1]); r0 = float(sys.argv[2]); nNa, nMg, nCl = (int(v) for v in sys.argv[3:6])
 box = float(sys.argv[6]); total = int(sys.argv[7]); dev = sys.argv[8]
 kumb = float(sys.argv[9]) if len(sys.argv) > 9 else 0.01
-REF = os.path.expanduser("~/md_nucleosome_WT/ref/Explicit_Ion_Chromatin/Examples/single_nucleosome")
+REF = os.path.join(os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT")), "ref/Explicit_Ion_Chromatin/Examples/single_nucleosome")
 PROT = f"{REF}/setup/sbm_scripts/single_nucl/smog2/nucleosome_prot.pdb"
 DNA = f"{REF}/setup/post_processing/dnaCoord_from_xtal/nucleosome_dna.pdb"
-LREF = os.path.expanduser("~/md_nucleosome_WT/explicit_ion/lmp_ref")
+LREF = os.path.join(os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT")), "explicit_ion/lmp_ref")
 PC = f"{LREF}/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj"
 os.makedirs(out, exist_ok=True); os.chdir(out)
 NP, ND = 974, 880

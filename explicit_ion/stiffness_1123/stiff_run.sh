@@ -4,7 +4,7 @@
 set -uo pipefail
 NAME=$1; GPU=$2; TV=$3; RULES=$4
 source ~/miniconda3/etc/profile.d/conda.sh; conda activate nucmd
-W=~/md_nucleosome_WT; E=$W/explicit_ion; M=$E/model_flex_v1123; O=$E/stiffness_1123
+W=${CG_ROOT:-$HOME/md_nucleosome_WT}; E=$W/explicit_ion; M=$E/model_flex_v1123; O=$E/stiffness_1123
 T=$O/templates/cg_tpl_${TV}_template.pdb
 PC=$E/lmp_ref/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj
 mkdir -p $O/$NAME

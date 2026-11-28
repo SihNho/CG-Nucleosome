@@ -39,17 +39,19 @@ The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (
 - `system_xml_sha` still differs between the two envs (8c1ede… vs e97e9d…) while energies agree, which is why it is not gated.
 - The gate reference is therefore today's run, not the 11/21 json.
 
-## Hard-coded paths not fixed (left as they ran)
-- `~/md_nucleosome_WT` (as `W = os.path.expanduser(...)`) in:
-  - `model/run_pair2d.py`, `run_pair2d_rules.py`, `run_pair.py`, `run_array.py`, `run_array2.py`, `build_array.py`, `build_twostart.py`, `pme_check.py`, `s3_run.sh`, `s4_run.sh`
-  - `stiffness_1123/stiff_tpl.py`, `stiff_run.sh`, `stiff_lp.sh`
-  - `port_check/audit_authors_tbl.py`
-  - `model_flex_v1123/md_pc/run_batch.sh`, `INSTRUCTIONS.md`
-  - most `scripts_mdpc/*.sh` (also `~/miniconda3/envs/nucmd`, `/usr/lib/wsl/lib`)
-- Windows paths (`\\wsl.localhost\...`, `D:\Sihyeong\...`) in the `scripts_mdpc/sync_*.ps1` scripts. These are MD PC-only helpers.
+## Hard-coded paths (fixed in the commit after 430138a)
+- Every script that hard-coded `~/md_nucleosome_WT` now reads `CG_ROOT` with that path as the default, so behaviour is unchanged where `CG_ROOT` is unset (MD PC as it ran):
+  - Python: `os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))`
+  - shell: `${CG_ROOT:-$HOME/md_nucleosome_WT}`; `X3DNA` is kept if already set (the image sets `/opt/x3dna`), else `$CG_ROOT/tools/x3dna-v2.4` as before.
+  - files: `model/run_pair2d.py`, `run_pair2d_rules.py`, `run_pair.py`, `run_array.py`, `run_array2.py`, `build_array.py`, `build_twostart.py`, `pme_check.py`, `s3_run.sh`, `s4_run.sh`; `stiffness_1123/stiff_tpl.py`, `stiff_run.sh`, `stiff_lp.sh`; `port_check/audit_authors_tbl.py`; `model_flex_v1123/md_pc/run_batch.sh`; `scripts_mdpc/build_check_run.sh`, `fingerprint.sh`, `model_versions.sh`, `run_sens2d.sh`, `s2_queue2d_rules.sh`.
+- `run_gates.py` no longer needs a `~/md_nucleosome_WT -> CG_ROOT` symlink; it exports the resolved `CG_ROOT` to the steps it runs.
+- This changes those files' hashes. Provenance written before this commit records the old hashes; gates a-c must be re-run on at least one host against this commit and the result recorded.
+- Left as they are (records or MD PC-only):
+  - recorded results: `stiffness_1123/analysis/*/*.json`, `stiffness_1123/templates/templates.json` (absolute `/home/cw/...` paths of the runs that made them)
+  - `model_flex_v1123/md_pc/INSTRUCTIONS.md`, `port_check/INSTRUCTIONS.md` (old how-to text)
+  - Windows paths (`\\wsl.localhost\...`, `D:\Sihyeong\...`) in `scripts_mdpc/sync_*.ps1`, and `~/miniconda3/envs/nucmd`, `/usr/lib/wsl/lib` in `scripts_mdpc/*.sh`: MD PC-only helpers
+- Not in the repo: `$CG_ROOT/build/build_tetranucleosome.py`, imported by `model/build_array.py` and `build_twostart.py`. Array builds need it copied from the MD PC.
 - Scratchpad paths: none remain in the seed (`install_model.sh` and similar were left out).
-- Suggested minimal fix, behaviour unchanged when unset: `W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))`. It changes the file hashes recorded in earlier provenance, so do it in one commit after the first one and note it.
-- Until then, `run_gates.py` refuses to run unless `~/md_nucleosome_WT` resolves to CG_ROOT. In the container that means a symlink `~/md_nucleosome_WT -> /work/repo`.
 
 ## Other notes
 - `model_flex_v1123` is named after its copy date; `stiff_tpl.py`/`stiff_run.sh` import it by that name. Rename to `model_flex` only together with those two files.

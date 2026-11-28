@@ -15,7 +15,7 @@ import sys, os, copy
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.linalg import logm, expm
-sys.path.insert(0, os.path.expanduser("~/md_nucleosome_WT/build"))
+sys.path.insert(0, os.path.join(os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT")), "build"))
 from build_tetranucleosome import kabsch, fnab, retwist, fitxyz, move, res, BB, COMP, RENAME
 
 zbb, dna_pdb, prot_pdb, linker, N, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].upper(), int(sys.argv[5]), sys.argv[6]

@@ -8,7 +8,7 @@
 # Every run is resumable: rerunning the same stage continues unfinished runs and skips finished ones.
 set -euo pipefail
 STAGE=${1:?stage}; GPU=${2:-0}
-W=${W:-$HOME/md_nucleosome_WT}
+W=${W:-${CG_ROOT:-$HOME/md_nucleosome_WT}}
 M=$W/explicit_ion/model_flex
 OUT=${OUT:-$W/explicit_ion/flex_runs}
 PC=$W/explicit_ion/lmp_ref/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj

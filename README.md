@@ -30,8 +30,8 @@ Results are not stored here. Full outputs stay on each machine; curated results 
 3. Run the gates and keep the JSON: `scripts/cgrun.sh --gpu 0 --out <dir> -- python explicit_ion/gates/run_gates.py --tag cgnuc-env:<ver>`
 4. Only then start production runs through `scripts/cgrun.sh`.
 
-Known issue: many scripts still hard-code `~/md_nucleosome_WT` (list in `docs/SEED_NOTES.md`); a follow-up commit
-replaces it with `CG_ROOT`. Until then the container needs `~/md_nucleosome_WT -> /work/repo`.
+Paths: every script reads `CG_ROOT` (the image sets `/work/repo`; default `~/md_nucleosome_WT`, the MD PC tree).
+`model/build_array.py` and `build_twostart.py` also need `$CG_ROOT/build/build_tetranucleosome.py`, which is not in the repo yet.
 
 ## Third-party material (private repository; check licences before making anything public)
 

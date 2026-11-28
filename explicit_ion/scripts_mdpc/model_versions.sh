@@ -1,5 +1,5 @@
 #!/bin/bash
-E=~/md_nucleosome_WT/explicit_ion
+E=${CG_ROOT:-$HOME/md_nucleosome_WT}/explicit_ion
 echo "--- model files (mtime, sha12)"
 for f in $E/model/explicit_ion_model.py $E/model/run_pair2d_rules.py $E/model/run_pair2d.py $E/model/run_array2.py; do
   echo "$(date -r $f '+%F %T')  $(sha256sum $f | cut -c1-12)  $(basename $f)"

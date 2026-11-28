@@ -6,7 +6,7 @@ import numpy as np, openmm as mm, openmm.unit as unit
 from scipy.spatial import cKDTree
 import explicit_ion_model as eim
 arr = os.path.abspath(sys.argv[1]); dev = sys.argv[2]; N = 12; box = 150.0
-W = os.path.expanduser("~/md_nucleosome_WT")
+W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 PC = f"{W}/explicit_ion/lmp_ref/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj"
 os.makedirs(f"{arr}/../pme_check", exist_ok=True); os.chdir(f"{arr}/../pme_check")
 ion_types = np.array([36] * 3127 + [37] * 4064)

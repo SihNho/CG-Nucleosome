@@ -1,7 +1,7 @@
 #!/bin/bash
 source ~/miniconda3/etc/profile.d/conda.sh; conda activate nucmd
 export CUDA_VISIBLE_DEVICES=""
-E=~/md_nucleosome_WT/explicit_ion; M=$E/model_flex_v1123; O=$E/stiffness_1123
+E=${CG_ROOT:-$HOME/md_nucleosome_WT}/explicit_ion; M=$E/model_flex_v1123; O=$E/stiffness_1123
 cd $M
 for R in bare150_authorsTpl_lammpsRules bare150_openabcTpl_lammpsRules; do
   A=$O/analysis/$R; mkdir -p $A

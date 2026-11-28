@@ -1,7 +1,7 @@
 #!/bin/bash
 # read-only: versions, file hashes, queue state
 export PATH=~/miniconda3/envs/nucmd/bin:/usr/lib/wsl/lib:$PATH
-W=~/md_nucleosome_WT
+W=${CG_ROOT:-$HOME/md_nucleosome_WT}
 python - <<'EOF'
 import sys, importlib, importlib.metadata as md
 print("python", sys.version.split()[0])

@@ -9,7 +9,7 @@ build/build_tetranucleosome.py). Output: <outdir>/dna.pdb (one duplex, chains I 
 import sys, os, copy
 import numpy as np
 from scipy.spatial import cKDTree
-sys.path.insert(0, os.path.expanduser("~/md_nucleosome_WT/build"))
+sys.path.insert(0, os.path.join(os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT")), "build"))
 from build_tetranucleosome import kabsch, fnab, retwist, fitxyz, move, res, BB, COMP, RENAME
 
 dna_pdb, prot_pdb, linker, N, out = sys.argv[1], sys.argv[2], sys.argv[3].upper(), int(sys.argv[4]), sys.argv[5]
