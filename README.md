@@ -17,6 +17,7 @@ by reproducing published results before it is used for array production (see `Si
 | `explicit_ion/stiffness_1123/` | G1 bare-DNA stiffness: templates and scripts |
 | `explicit_ion/g1_fx/`, `g2_fx/` | plans for G1 force-extension and G2 (Liu 2022 12-mer F-x) |
 | `explicit_ion/analysis/` | analysis scripts (WHAM, rule comparison, tails, geometry, ChimeraX renders) |
+| `build/` | all-atom tetranucleosome builder (1KX5 template, PyMOL); its helpers are used by `model/build_array.py`; PDB inputs come from RCSB |
 | `explicit_ion/lmp_ref/`, `ref/` | authors' reference inputs (third-party, see below) |
 | `docs/` | `RESULTS_CONVENTION.md` (where results go), `SEED_NOTES.md` (origin of this tree, known hard-coded paths) |
 
@@ -31,7 +32,6 @@ Results are not stored here. Full outputs stay on each machine; curated results 
 4. Only then start production runs through `scripts/cgrun.sh`.
 
 Paths: every script reads `CG_ROOT` (the image sets `/work/repo`; default `~/md_nucleosome_WT`, the MD PC tree).
-`model/build_array.py` and `build_twostart.py` also need `$CG_ROOT/build/build_tetranucleosome.py`, which is not in the repo yet.
 
 ## Third-party material (private repository; check licences before making anything public)
 

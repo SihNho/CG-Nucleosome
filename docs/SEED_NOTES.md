@@ -16,6 +16,7 @@ Scope: code and small inputs only. Not included: trajectories, checkpoints, syst
 | `explicit_ion/lmp_ref/` | the authors' single-nucleosome LAMMPS reference: data file, lists, pair coefficients, rigid group file, frames A/B, logs | needed by stage 2 (pair coeff, rigid groups) and gate b |
 | `explicit_ion/full_check/` | `validate_full.py` build outputs incl. `ref_frames.dat` | |
 | `explicit_ion/array/...` | `n12_l20_Mg1mM/run1/cg_dna_template.pdb` (template for every bare-DNA cut), `n12_l20_tw34.3/{dna.pdb,prot_5.pdb,fasta.txt}` (mono187 for build_check) | |
+| `build/` (added 11/28 evening) | `build_tetranucleosome.py` (our own script, 11/10), `repeat_197bp.fasta`, `render.pml` | `model/build_array.py` and `build_twostart.py` import only its helper functions (kabsch, fnab, retwist, …). It imports PyMOL, which is in nucmd. Not copied: the PDB inputs `1KX5.pdb` and `1zbb/1ZBB.pdb` (public wwPDB entries, fetch from RCSB) and the 4.7 MB output `tetranuc_601_NRL197_initial.pdb` |
 | `explicit_ion/scripts_mdpc/` | keep-list launchers/analysis + the Dropbox sync scripts | obsolete ones left out, `s2_helper_3080.sh` deliberately excluded |
 | `ref/Explicit_Ion_Chromatin/` | 3 files: `nucleosome_prot.pdb`, `nucleosome_dna.pdb`, `BaseSteps.py` | the full repo is public: github.com/ZhangGroup-MITChemistry/Explicit_Ion_Chromatin at commit c38af2f2f090c66492af4340516f2c5b5eee9516; better as a pinned submodule than copied |
 
@@ -50,7 +51,7 @@ The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (
   - recorded results: `stiffness_1123/analysis/*/*.json`, `stiffness_1123/templates/templates.json` (absolute `/home/cw/...` paths of the runs that made them)
   - `model_flex_v1123/md_pc/INSTRUCTIONS.md`, `port_check/INSTRUCTIONS.md` (old how-to text)
   - Windows paths (`\\wsl.localhost\...`, `D:\Sihyeong\...`) in `scripts_mdpc/sync_*.ps1`, and `~/miniconda3/envs/nucmd`, `/usr/lib/wsl/lib` in `scripts_mdpc/*.sh`: MD PC-only helpers
-- Not in the repo: `$CG_ROOT/build/build_tetranucleosome.py`, imported by `model/build_array.py` and `build_twostart.py`. Array builds need it copied from the MD PC.
+- `build/build_tetranucleosome.py` (imported by `model/build_array.py` and `build_twostart.py` through `$CG_ROOT/build`) was added in the next commit; it needs PyMOL (`pymol-open-source` is in the lock).
 - Scratchpad paths: none remain in the seed (`install_model.sh` and similar were left out).
 
 ## Other notes
