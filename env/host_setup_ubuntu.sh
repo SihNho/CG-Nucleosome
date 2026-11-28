@@ -42,5 +42,5 @@ systemctl restart docker
 echo "--- versions"
 docker version --format 'docker {{.Server.Version}}'
 nvidia-ctk --version | head -1
-echo "--- GPU check (pulls a small CUDA base image)"
-docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi --query-gpu=index,name,driver_version --format=csv
+echo "--- GPU check on device ${CHECK_GPU:-0} only (pulls a small CUDA base image; never all GPUs on shared PCs)"
+docker run --rm --gpus "device=${CHECK_GPU:-0}" nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi --query-gpu=index,name,driver_version --format=csv
