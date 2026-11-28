@@ -14,7 +14,8 @@ Gates (CPU unless --cuda):
   d  (--cuda only) one stage-2 window build with the authors' rules, r60 theta0, 80 A start, 0 MD steps
      (model/run_pair2d_rules.py): particles, n_rule_excl exact; E_before_min within 0.05 kcal/mol (mixed precision,
      provisional tolerance) of the 3080 value.  Uses about one minute of GPU time for the minimisation.
-Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  X3DNA must point to x3dna v2.4.
+Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  X3DNA must point to x3dna v2.4;
+gates b, c and d all call it (b and d through from_atomistic_pdb).  Only gate a runs without x3dna.
 Every script reads CG_ROOT (same default), and this script exports the resolved CG_ROOT to the steps it runs.
 Output: $CG_OUT (default $CG_ROOT/gates_out)/gates_<tag>_<host>.json.  --make-ref writes the reference files instead.
 """
@@ -37,8 +38,11 @@ PY = sys.executable
 PC = f"{E}/lmp_ref/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj"
 TPL = f"{E}/array/n12_l20_Mg1mM/run1/cg_dna_template.pdb"
 RS = f"{ROOT}/ref/Explicit_Ion_Chromatin/Examples/single_nucleosome/setup"
-ENV = dict(os.environ, CUDA_VISIBLE_DEVICES="" if not a.cuda else os.environ.get("CUDA_VISIBLE_DEVICES", ""),
-           OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "2"), OPENMM_CPU_THREADS=os.environ.get("OPENMM_CPU_THREADS", "2"))
+ENV = dict(os.environ, OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "2"),
+           OPENMM_CPU_THREADS=os.environ.get("OPENMM_CPU_THREADS", "2"))
+if not a.cuda:
+    ENV["CUDA_VISIBLE_DEVICES"] = ""   # CPU gates must not see any GPU; with --cuda the caller's visibility is kept
+                                       # (an empty value would hide every GPU and gate d fails with CUDA_ERROR_NO_DEVICE)
 
 
 def sh(cmd, cwd, log):
