@@ -1,0 +1,18 @@
+{
+ "run": "/home/cw/md_nucleosome_WT/explicit_ion/stiffness_1123/bare150_authorsTpl_lammpsRules",
+ "frames": 1450,
+ "span_ns": 145.0,
+ "nbp_used": 140,
+ "Lp_R2": 73.98374830597078,
+ "Lp_R2_err": 0.20471624097037389,
+ "Lp_R2_blocks": [
+  67.97287192898182,
+  80.87774374788528
+ ],
+ "Lp_R2_block_sem": 6.4524359094517285,
+ "b_nm": 0.33498726957304775,
+ "c_nm2": -0.3582860447313606,
+ "Lp_tangent_s15": 70.22306598912012,
+ "axis_rise_nm": 0.33299411141673046,
+ "end_to_end_over_contour": 0.905207212546244
+}

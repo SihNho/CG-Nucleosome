@@ -1,0 +1,28 @@
+# Run a command inside the pinned environment image on ONE chosen GPU (Windows + Docker Desktop/WSL2).
+#   scripts\cgrun.ps1 -Gpu 0 -Out C:\Users\me\cg_out [-Data D:\cg_data] [-Dirty] -- python model_flex/pull_mono.py ...
+# Same mounts and rules as cgrun.sh: repo at /work/repo, data read-only at /work/data, outputs at /work/out,
+# x3dna read-only from $env:X3DNA_HOST if set. Refuses uncommitted changes unless -Dirty.
+param(
+  [Parameter(Mandatory = $true)][string]$Gpu,
+  [Parameter(Mandatory = $true)][string]$Out,
+  [string]$Data = "",
+  [switch]$Dirty,
+  [Parameter(ValueFromRemainingArguments = $true)][string[]]$Cmd
+)
+$ErrorActionPreference = "Stop"
+$Repo = (Resolve-Path "$PSScriptRoot\..").Path
+$Tag = "cgnuc-env:" + (Get-Content "$Repo\env\VERSION" -Raw).Trim()
+$Commit = (git -C $Repo rev-parse HEAD).Trim()
+if (git -C $Repo status --porcelain) {
+  if ($Dirty) { $Commit = "$Commit-dirty" } else { throw "uncommitted changes in $Repo; commit first or pass -Dirty" }
+}
+if ($Cmd.Count -gt 0 -and $Cmd[0] -eq "--") { $Cmd = $Cmd[1..($Cmd.Count - 1)] }
+New-Item -ItemType Directory -Force $Out | Out-Null
+$a = @("run", "--rm", "--gpus", "device=$Gpu",
+       "-v", "${Repo}:/work/repo", "-v", "${Out}:/work/out",
+       "-e", "CG_COMMIT=$Commit", "-e", "CG_IMAGE=$Tag", "-e", "CG_HOST=$env:COMPUTERNAME", "-e", "CG_GPU_INDEX=$Gpu")
+if ($Data) { $a += @("-v", "${Data}:/work/data:ro") }
+if ($env:X3DNA_HOST -and (Test-Path $env:X3DNA_HOST)) { $a += @("-v", "$($env:X3DNA_HOST):/opt/x3dna:ro") }
+$a += @($Tag, "micromamba", "run", "-n", "base") + $Cmd
+& docker @a
+exit $LASTEXITCODE

@@ -1,0 +1,203 @@
+"""Environment gates: does this image/host build the same simulations as the MD PC reference (nucmd, 2026-11)?
+
+  python gates/run_gates.py [--gates a,b,c] [--cuda --device 0] [--tag <image tag>] [--make-ref]
+
+Gates (CPU unless --cuda):
+  a  model_flex build fingerprint (tests/build_check.py) for dna_rules openabc and lammps, Reference platform.
+     Exact: particle/ion counts, exclusions, natives, mass and charge sums, positions_sha.  |dE| <= 1e-6 kcal/mol per
+     force group.  system_xml_sha is reported only (it differs between envs that give identical energies).
+  b  rigid-core parameter audit vs the authors' LAMMPS lists (port_check/param_audit.py) with the OpenABC base-step
+     table and with the authors' BaseSteps.py table (port_check/audit_authors_tbl.py).  Every "max |d|" and "mean |d|"
+     value must match the reference to 1e-9 absolute + 1e-6 relative, and the matched-item counts exactly.
+  c  x3dna template rebuild for 150 bp (stiffness_1123/stiff_tpl.py): both CG templates' atom lists exact and
+     coordinates within 0.002 A of the reference (the PDB's last decimal can flip between rebuilds), RMSDs to 1e-6 A.
+  d  (--cuda only) one stage-2 window build with the authors' rules, r60 theta0, 80 A start, 0 MD steps
+     (model/run_pair2d_rules.py): particles, n_rule_excl exact; E_before_min within 0.05 kcal/mol (mixed precision,
+     provisional tolerance) of the 3080 value.  Uses about one minute of GPU time for the minimisation.
+Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  X3DNA must point to x3dna v2.4.
+The model scripts still hard-code ~/md_nucleosome_WT, so the gates refuse to run unless that path resolves to CG_ROOT.
+Output: $CG_OUT (default $CG_ROOT/gates_out)/gates_<tag>_<host>.json.  --make-ref writes the reference files instead.
+"""
+import os, sys, json, re, hashlib, argparse, subprocess, platform, shutil, tempfile, time
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--gates", default="a,b,c"); ap.add_argument("--cuda", action="store_true")
+ap.add_argument("--device", default="0"); ap.add_argument("--tag", default=os.environ.get("CG_IMAGE_TAG", "noimage"))
+ap.add_argument("--make-ref", action="store_true")
+a = ap.parse_args()
+gates = a.gates.split(",") + (["d"] if a.cuda and "d" not in a.gates else [])
+
+ROOT = os.path.realpath(os.path.expanduser(os.environ.get("CG_ROOT", "~/md_nucleosome_WT")))
+if os.path.realpath(os.path.expanduser("~/md_nucleosome_WT")) != ROOT:
+    sys.exit(f"~/md_nucleosome_WT must resolve to CG_ROOT={ROOT} (model scripts hard-code it); add a symlink")
+E = f"{ROOT}/explicit_ion"
+HERE = os.path.dirname(os.path.abspath(__file__))
+REF = f"{HERE}/ref_mdpc"
+OUT = os.path.expanduser(os.environ.get("CG_OUT", f"{ROOT}/gates_out")); os.makedirs(OUT, exist_ok=True)
+PY = sys.executable
+PC = f"{E}/lmp_ref/forcefield/proteinDna_pairCoeff.in_ppmj_ions_nopdnalj"
+TPL = f"{E}/array/n12_l20_Mg1mM/run1/cg_dna_template.pdb"
+RS = f"{ROOT}/ref/Explicit_Ion_Chromatin/Examples/single_nucleosome/setup"
+ENV = dict(os.environ, CUDA_VISIBLE_DEVICES="" if not a.cuda else os.environ.get("CUDA_VISIBLE_DEVICES", ""),
+           OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "2"), OPENMM_CPU_THREADS=os.environ.get("OPENMM_CPU_THREADS", "2"))
+
+
+def sh(cmd, cwd, log):
+    t0 = time.time()
+    with open(log, "w") as f:
+        r = subprocess.run(cmd, cwd=cwd, env=ENV, stdout=f, stderr=subprocess.STDOUT)
+    return r.returncode, time.time() - t0
+
+
+def sha(p):
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()[:16]
+
+
+def close(x, y, abs_tol, rel_tol=0.0):
+    return abs(x - y) <= abs_tol + rel_tol * abs(y)
+
+
+work = tempfile.mkdtemp(prefix="gates_", dir=OUT)
+res = dict(tag=a.tag, host=platform.node(), python=platform.python_version(), root=ROOT, work=work,
+           time=time.strftime("%Y-%m-%d %H:%M:%S"), gates={})
+try:
+    import openmm, numpy, pandas
+    res.update(openmm=openmm.__version__, openmm_git=openmm.version.git_revision, numpy=numpy.__version__,
+               pandas=pandas.__version__, x3dna=os.environ.get("X3DNA", ""))
+except Exception as e:
+    res["import_error"] = repr(e)
+
+# ---------------- a: model_flex build fingerprint ----------------
+if "a" in gates:
+    for rules in ("openabc", "lammps"):
+        name = f"a_build_{rules}"; o = f"{work}/{name}.json"
+        rc, dt = sh([PY, f"{E}/model_flex_v1123/tests/build_check.py", "--template", TPL, "--array",
+                     f"{E}/array/n12_l20_tw34.3", "--pair-coeff", PC, "--out", o, "--dna-rules", rules],
+                    work, f"{work}/{name}.log")
+        g = dict(rc=rc, seconds=round(dt), fails=[])
+        if rc == 0 and a.make_ref:
+            os.makedirs(REF, exist_ok=True); shutil.copy(o, f"{REF}/{name}.json"); g["made_ref"] = True
+        elif rc == 0:
+            new, ref = json.load(open(o)), json.load(open(f"{REF}/{name}.json"))
+            for sysn in ("bare150", "mono187"):
+                n, r = new[sysn], ref[sysn]
+                for k in ("particles", "n_macro", "Na", "Mg", "Cl", "n_excl", "n_excl_openabc", "n_special",
+                          "n_native", "n_tail", "n_forces", "positions_sha"):
+                    if n[k] != r[k]:
+                        g["fails"].append(f"{sysn}.{k}: {n[k]} vs ref {r[k]}")
+                for k in ("mass_sum", "charge_sum"):
+                    if not close(n[k], r[k], 1e-6):
+                        g["fails"].append(f"{sysn}.{k}: {n[k]} vs ref {r[k]}")
+                for grp, v in r["E_group_kcal"].items():
+                    w = n["E_group_kcal"].get(grp)
+                    if w is None or not close(w, v, 1e-6):
+                        g["fails"].append(f"{sysn}.E_group[{grp}]: {w} vs ref {v}")
+                g[f"{sysn}_dE_total"] = n["E_total_kcal"] - r["E_total_kcal"]
+                g[f"{sysn}_xml_sha_same"] = n["system_xml_sha"] == r["system_xml_sha"]
+        else:
+            g["fails"].append(f"build_check exit {rc}, see {name}.log")
+        g["pass"] = rc == 0 and not g["fails"]
+        res["gates"][name] = g
+
+# ---------------- b: parameter audit vs LAMMPS lists ----------------
+PAT = re.compile(r"max \|d\| ([-+0-9.eE]+)\s+mean \|d\| ([-+0-9.eE]+)\s+n\(\|d\|>1e-4\) (\d+)")
+CNT = re.compile(r"(\d+) items matched \(LAMMPS list has (\d+)\)")
+
+
+def audit_numbers(path):
+    txt = open(path).read()
+    return [tuple(float(v) for v in m.groups()) for m in PAT.finditer(txt)], [m.groups() for m in CNT.finditer(txt)]
+
+
+if "b" in gates:
+    for table in ("openabc", "authors"):
+        name = f"b_audit_{table}"; d = f"{work}/{name}"; os.makedirs(d)
+        rc, dt = sh([PY, f"{E}/port_check/audit_authors_tbl.py", table, "--ref", f"{E}/lmp_ref",
+                     "--prot", f"{RS}/sbm_scripts/single_nucl/smog2/nucleosome_prot.pdb",
+                     "--dna", f"{RS}/post_processing/dnaCoord_from_xtal/nucleosome_dna.pdb"], d, f"{d}/audit.txt")
+        g = dict(rc=rc, seconds=round(dt), fails=[])
+        if rc == 0 and a.make_ref:
+            os.makedirs(REF, exist_ok=True); shutil.copy(f"{d}/audit.txt", f"{REF}/{name}.txt"); g["made_ref"] = True
+        elif rc == 0:
+            nv, nc = audit_numbers(f"{d}/audit.txt"); rv, rcnt = audit_numbers(f"{REF}/{name}.txt")
+            if nc != rcnt:
+                g["fails"].append(f"matched counts differ: {nc} vs ref {rcnt}")
+            if len(nv) != len(rv) or not rv:
+                g["fails"].append(f"{len(nv)} audit rows vs ref {len(rv)}")
+            for i, (x, y) in enumerate(zip(nv, rv)):
+                if not (close(x[0], y[0], 1e-9, 1e-6) and close(x[1], y[1], 1e-9, 1e-6) and x[2] == y[2]):
+                    g["fails"].append(f"row {i}: {x} vs ref {y}")
+            g["rows"] = len(nv)
+        else:
+            g["fails"].append(f"param_audit exit {rc}, see {name}/audit.txt")
+        g["pass"] = rc == 0 and not g["fails"]
+        res["gates"][name] = g
+
+# ---------------- c: x3dna template rebuild ----------------
+if "c" in gates:
+    name = "c_templates"; d = f"{work}/{name}"
+    rc, dt = sh([PY, f"{E}/stiffness_1123/stiff_tpl.py", d], work, f"{work}/{name}.log")
+    g = dict(rc=rc, seconds=round(dt), fails=[])
+    if rc == 0:
+        j = json.load(open(f"{d}/templates.json"))
+        new = dict(sha_openabc=sha(f"{d}/cg_tpl_openabc_template.pdb"), sha_authors=sha(f"{d}/cg_tpl_authors_template.pdb"),
+                   rmsd_openabc_vs_array_A=j["rmsd_openabc_vs_array_A"], rmsd_authors_vs_openabc_A=j["rmsd_authors_vs_openabc_A"],
+                   changed_authors=j["authors"]["changed"], sequence=j["sequence"])
+        if a.make_ref:
+            os.makedirs(REF, exist_ok=True); json.dump(new, open(f"{REF}/{name}.json", "w"), indent=1)
+            for v in ("openabc", "authors"):
+                shutil.copy(f"{d}/cg_tpl_{v}_template.pdb", f"{REF}/c_cg_tpl_{v}_template.pdb")
+            g["made_ref"] = True
+        else:
+            ref = json.load(open(f"{REF}/{name}.json"))
+            for k in ("changed_authors", "sequence"):
+                if new[k] != ref[k]:
+                    g["fails"].append(f"{k}: {new[k]} vs ref {ref[k]}")
+            # PDB coordinates carry 3 decimals; the last digit can flip between rebuilds, so compare coordinates
+            # (max |dx| <= 0.002 A, same atom names) and report the file sha only for information
+            def pdb_atoms(p):
+                L = [l for l in open(p) if l.startswith("ATOM")]
+                return [l[12:27] for l in L], [[float(l[30:38]), float(l[38:46]), float(l[46:54])] for l in L]
+            for v in ("openabc", "authors"):
+                na, xa = pdb_atoms(f"{d}/cg_tpl_{v}_template.pdb"); nr, xr = pdb_atoms(f"{REF}/c_cg_tpl_{v}_template.pdb")
+                if na != nr:
+                    g["fails"].append(f"{v} template atom list differs"); continue
+                dx = max(abs(p - q) for u, w in zip(xa, xr) for p, q in zip(u, w))
+                g[f"max_dx_{v}_A"] = dx; g[f"sha_same_{v}"] = new[f"sha_{v}"] == ref[f"sha_{v}"]
+                if dx > 0.002:
+                    g["fails"].append(f"{v} template max |dx| {dx} A > 0.002")
+            for k in ("rmsd_openabc_vs_array_A", "rmsd_authors_vs_openabc_A"):
+                if not close(new[k], ref[k], 1e-6):
+                    g["fails"].append(f"{k}: {new[k]} vs ref {ref[k]}")
+            g.update({k: new[k] for k in ("rmsd_openabc_vs_array_A", "rmsd_authors_vs_openabc_A")})
+    else:
+        g["fails"].append(f"stiff_tpl exit {rc}, see {name}.log")
+    g["pass"] = rc == 0 and not g["fails"]
+    res["gates"][name] = g
+
+# ---------------- d: stage-2 window build on CUDA (optional) ----------------
+if "d" in gates:
+    name = "d_stage2_r60_t0_lammps"; d = f"{work}/{name}"
+    ENV.update(DNA_RULES="lammps", RSTART_MIN_A="80")
+    rc, dt = sh([PY, f"{E}/model/run_pair2d_rules.py", d, "60", "0", "19505", "260", "19737", "60", "0", a.device],
+                work, f"{work}/{name}.log")
+    g = dict(rc=rc, seconds=round(dt), fails=[])
+    if rc == 0:
+        s = json.load(open(f"{d}/setup.json")); ref = json.load(open(f"{REF}/{name}_setup.json"))
+        for k in ("particles", "n_macro", "Na", "Mg", "Cl", "n_rule_excl", "pme", "seed", "ndof", "rstart_A", "dna_rules"):
+            if s[k] != ref[k]:
+                g["fails"].append(f"{k}: {s[k]} vs ref {ref[k]}")
+        g["dE_before_min"] = s["E_before_min"] - ref["E_before_min"]
+        g["dE_after_min"] = s["E_after_min"] - ref["E_after_min"]
+        if abs(g["dE_before_min"]) > 0.05:
+            g["fails"].append(f"E_before_min {s['E_before_min']} vs ref {ref['E_before_min']} (tol 0.05)")
+    else:
+        g["fails"].append(f"run_pair2d_rules exit {rc}, see {name}.log")
+    g["pass"] = rc == 0 and not g["fails"]
+    res["gates"][name] = g
+
+res["all_pass"] = all(g["pass"] for g in res["gates"].values()) and not a.make_ref
+outp = f"{OUT}/gates_{a.tag}_{platform.node()}.json" if not a.make_ref else f"{OUT}/make_ref_{platform.node()}.json"
+json.dump(res, open(outp, "w"), indent=1)
+print(json.dumps(res, indent=1)); print("written", outp)
+sys.exit(0 if (res["all_pass"] or a.make_ref) else 1)

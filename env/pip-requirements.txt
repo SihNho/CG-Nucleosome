@@ -1,0 +1,4 @@
+# Packages that the MD PC env "nucmd" took from PyPI (everything else is in conda-linux-64.lock).
+# Installed with --no-deps so pip never replaces a conda build.
+openabc==1.0.9
+PeptideBuilder==1.1.0

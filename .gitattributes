@@ -1,0 +1,7 @@
+# Every text file is LF in the repo AND in every checkout (Windows included), because the same checkout
+# is mounted into Linux containers and input files (PDB, lists, frames) must be byte-identical on all hosts.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.pdb -diff
+*.dat -diff

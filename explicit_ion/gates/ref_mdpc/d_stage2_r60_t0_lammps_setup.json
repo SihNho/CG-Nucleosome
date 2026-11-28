@@ -1,0 +1,31 @@
+{
+ "r0_A": 60.0,
+ "theta0_deg": 0.0,
+ "k_r": 0.01,
+ "k_theta": 0.001,
+ "rstart_A": 80.0,
+ "Na": 19505,
+ "Mg": 260,
+ "Cl": 19737,
+ "box_nm": 60.0,
+ "particles": 43210,
+ "n_macro": 3708,
+ "pme": [
+  3.5,
+  0.877483,
+  128
+ ],
+ "thermostat": "nh",
+ "dt_fs": 10,
+ "seed": 600000,
+ "ndof": 122787,
+ "dna": "601 147 bp threaded on 1KX5 path",
+ "dna_rules": "lammps",
+ "n_rule_excl": {
+  "9": 5398,
+  "10": 10796
+ },
+ "E_before_min": 5807.219673854585,
+ "E_after_min": -8208.601227490395,
+ "build_s": 64.81730890274048
+}

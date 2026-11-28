@@ -1,0 +1,30 @@
+# Simulation outputs and large intermediates never go into git; only code, small inputs and summaries.
+*.chk
+*.dcd
+*.xtc
+*.f32
+*.npy
+*.npz
+*.h5
+*.nc
+system.xml
+state*.xml
+traj*/
+out/
+runs/
+flex_runs*/
+*.log.gz
+
+# Third-party tools mounted per host (licence forbids redistribution)
+x3dna*/
+/opt/
+
+# Python / editors / OS
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

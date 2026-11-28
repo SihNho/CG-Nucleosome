@@ -1,0 +1,28 @@
+{
+ "run": "/home/cw/md_nucleosome_WT/explicit_ion/stiffness_1123/bare150_authorsTpl_lammpsRules",
+ "frames": 1450,
+ "span_ns": 145.0,
+ "steps_used": 129,
+ "rise_nm": 0.3463084102108456,
+ "mean_step_twist_deg": 33.98850200078936,
+ "step_twist_sd_deg": 2.226411784475616,
+ "C_twist_nm": 296.1133545916689,
+ "C_blocks": [
+  293.38069840081045,
+  294.8364779580772,
+  297.7220338652106,
+  288.0261348500158,
+  310.65576758488754
+ ],
+ "C_block_sem": 3.7767912143341023,
+ "C_halves": [
+  296.1855761562204,
+  296.4174356602708
+ ],
+ "C_single_step_nm": 227.86255757230427,
+ "k_range": [
+  5,
+  40
+ ],
+ "note": "C from Var(total twist over k steps) = k h / C; single-step value ignores step-step correlation"
+}

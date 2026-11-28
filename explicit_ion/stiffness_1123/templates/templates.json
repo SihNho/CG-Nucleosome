@@ -1,0 +1,32 @@
+{
+ "sequence": "GAGCTGTCTACGACCAATTGAGCGGCCTCGGCACCGGGATTCTGATTTACGTGACGATCGTCCTCGAAATCGATGTATATATCTGACACGTGCCTGGAGACTAGGGAGTAATCCCCTTGGCGGTTAAAACGCGGGGGACAGCGCGTACGT",
+ "source_template": "/home/cw/md_nucleosome_WT/explicit_ion/array/n12_l20_Mg1mM/run1/cg_dna_template.pdb",
+ "bare_start": 100,
+ "openabc": {
+  "changed": [],
+  "template": "/home/cw/md_nucleosome_WT/explicit_ion/stiffness_1123/templates/cg_tpl_openabc_template.pdb",
+  "n_atoms": 898
+ },
+ "authors": {
+  "changed": [
+   [
+    "TT",
+    "roll",
+    0.76,
+    0.91
+   ],
+   [
+    "CG",
+    "twist",
+    35.3,
+    34.38
+   ]
+  ],
+  "template": "/home/cw/md_nucleosome_WT/explicit_ion/stiffness_1123/templates/cg_tpl_authors_template.pdb",
+  "n_atoms": 898
+ },
+ "rmsd_openabc_vs_array_A": 0.0007487879094738682,
+ "rmsd_authors_vs_openabc_A": 0.5673480223076468,
+ "end_to_end_openabc": 495.0672087100902,
+ "end_to_end_authors": 495.18439300123345
+}

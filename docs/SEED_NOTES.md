@@ -1,0 +1,57 @@
+# repo_seed: MD PC code tree (2026-11-28)
+
+Copied from the MD PC WSL tree `~/md_nucleosome_WT` (host 20185292-p02, conda env nucmd). This is the tree that produced stage-2 2a (both rules), the array runs, and stiffness_1123. The layout mirrors CG_ROOT: `explicit_ion/...` and `ref/...`.
+
+Scope: code and small inputs only. Not included: trajectories, checkpoints, system XML, x3dna, LAMMPS builds (`tools/`), and the array production inputs other than the two files build_check needs.
+
+## Contents
+| path | what | note |
+|---|---|---|
+| `explicit_ion/model/` | rigid-core model (`explicit_ion_model.py`, unchanged since 2026-11-18 17:00) and run scripts | `run_pair2d_rules.py` = stage-2 production; `provenance.py` |
+| `explicit_ion/model_flex_v1123/` | flexible-core model as used for stiffness_1123 (= Dropbox `model_flex` of 11/21 23:39, with `--dna-rules`) | `tests/build_check.py` is the Dropbox version (with `--dna-rules`) |
+| `explicit_ion/stiffness_1123/` | `stiff_tpl.py` (templates), `stiff_run.sh`, `stiff_lp.sh`, `twist_stiff.py`, `RESULTS.md`, the two CG templates | |
+| `explicit_ion/port_check/` | `param_audit.py` and the other port-check scripts, `INSTRUCTIONS.md`; `audit_authors_tbl.py` (authors' BaseSteps table patch) | LAMMPS run dirs left out (5.9 GB) |
+| `explicit_ion/gates/` | `run_gates.py` and MD PC references in `ref_mdpc/` | see below |
+| `explicit_ion/stage2/` | `inputs/` (601 DNA on the 1KX5 path), `sens2d.py` | |
+| `explicit_ion/lmp_ref/` | the authors' single-nucleosome LAMMPS reference: data file, lists, pair coefficients, rigid group file, frames A/B, logs | needed by stage 2 (pair coeff, rigid groups) and gate b |
+| `explicit_ion/full_check/` | `validate_full.py` build outputs incl. `ref_frames.dat` | |
+| `explicit_ion/array/...` | `n12_l20_Mg1mM/run1/cg_dna_template.pdb` (template for every bare-DNA cut), `n12_l20_tw34.3/{dna.pdb,prot_5.pdb,fasta.txt}` (mono187 for build_check) | |
+| `explicit_ion/scripts_mdpc/` | keep-list launchers/analysis + the Dropbox sync scripts | obsolete ones left out, `s2_helper_3080.sh` deliberately excluded |
+| `ref/Explicit_Ion_Chromatin/` | 3 files: `nucleosome_prot.pdb`, `nucleosome_dna.pdb`, `BaseSteps.py` | the full repo is public: github.com/ZhangGroup-MITChemistry/Explicit_Ion_Chromatin at commit c38af2f2f090c66492af4340516f2c5b5eee9516; better as a pinned submodule than copied |
+
+## Gates (`explicit_ion/gates/run_gates.py`)
+```
+CG_ROOT=<root> CG_OUT=<dir> X3DNA=/opt/x3dna python explicit_ion/gates/run_gates.py --tag <image tag>          # a, b, c on CPU
+... --cuda --device 0                                                                                       # + d (GPU, about 1 min)
+```
+- **a: model_flex build fingerprint.** Both `dna_rules`, Reference platform. Exact on counts, exclusions, `positions_sha`, mass and charge sums. |ΔE| ≤ 1e-6 kcal/mol per force group. `system_xml_sha` is reported but not gated.
+- **b: rigid-core parameter audit.** Compared against the authors' LAMMPS lists, with both base-step tables. Every max/mean |d| must match to 1e-9 + 1e-6 rel, and every matched count must be exact.
+- **c: x3dna rebuild of the two 150 bp templates.** Atom list exact, coordinates within 0.002 Å. The last PDB decimal flipped between the 11/23 build and today (max 0.001 Å), so this gate does not compare file hashes.
+- **d (CUDA): one stage-2 window build.** Authors' rules, r60 θ0, 80 Å start, 0 steps. Counts exact, `E_before_min` within 0.05 kcal/mol (provisional) of the 3080 value 5807.2197. Not run today because no GPU work was approved; the reference is the setup.json of the 11/22 run.
+- **MD PC result 2026-11-28 (nucmd, CPU):** a, b and c pass against `ref_mdpc/`, made today with `--make-ref` and re-run.
+  - The b audits are identical to the 11/23 audits.
+  - The c templates are within 0.001 Å of the 11/23 templates used in the stiffness runs.
+
+## Finding: mono187 office vs MD PC
+The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (mono187: positions_sha differed, ΔE 1.2e-3 kcal/mol) was caused by **code**, not the environment.
+- On 11/21 the MD PC ran an older `model_flex` copy in WSL (`explicit_ion/model_flex`, different `flex_model.py`).
+- With `model_flex_v1123` the MD PC gives positions_sha 357352c9c58858d3 and E 3272.810911766. Both are identical to the office PC under pandas 3.1 / py3.12.
+- `system_xml_sha` still differs between the two envs (8c1ede… vs e97e9d…) while energies agree, which is why it is not gated.
+- The gate reference is therefore today's run, not the 11/21 json.
+
+## Hard-coded paths not fixed (left as they ran)
+- `~/md_nucleosome_WT` (as `W = os.path.expanduser(...)`) in:
+  - `model/run_pair2d.py`, `run_pair2d_rules.py`, `run_pair.py`, `run_array.py`, `run_array2.py`, `build_array.py`, `build_twostart.py`, `pme_check.py`, `s3_run.sh`, `s4_run.sh`
+  - `stiffness_1123/stiff_tpl.py`, `stiff_run.sh`, `stiff_lp.sh`
+  - `port_check/audit_authors_tbl.py`
+  - `model_flex_v1123/md_pc/run_batch.sh`, `INSTRUCTIONS.md`
+  - most `scripts_mdpc/*.sh` (also `~/miniconda3/envs/nucmd`, `/usr/lib/wsl/lib`)
+- Windows paths (`\\wsl.localhost\...`, `D:\Sihyeong\...`) in the `scripts_mdpc/sync_*.ps1` scripts. These are MD PC-only helpers.
+- Scratchpad paths: none remain in the seed (`install_model.sh` and similar were left out).
+- Suggested minimal fix, behaviour unchanged when unset: `W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))`. It changes the file hashes recorded in earlier provenance, so do it in one commit after the first one and note it.
+- Until then, `run_gates.py` refuses to run unless `~/md_nucleosome_WT` resolves to CG_ROOT. In the container that means a symlink `~/md_nucleosome_WT -> /work/repo`.
+
+## Other notes
+- `model_flex_v1123` is named after its copy date; `stiff_tpl.py`/`stiff_run.sh` import it by that name. Rename to `model_flex` only together with those two files.
+- `model_flex_v1123/flex_model.py` imports `explicit_ion_model` from `../model`, so the two directories must stay siblings.
+- x3dna v2.4 is needed when building: OpenABC `from_atomistic_pdb(..., temp_from_x3dna=True)` for pair/array builds, and `stiff_tpl.py`. It is not needed for model_flex runs that start from a CG template.

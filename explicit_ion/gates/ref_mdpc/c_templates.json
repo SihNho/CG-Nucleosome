@@ -1,0 +1,21 @@
+{
+ "sha_openabc": "93b5e5c750a9a5ed",
+ "sha_authors": "bb85b45e6c414f79",
+ "rmsd_openabc_vs_array_A": 0.0007494194285095641,
+ "rmsd_authors_vs_openabc_A": 0.5673483522143715,
+ "changed_authors": [
+  [
+   "TT",
+   "roll",
+   0.76,
+   0.91
+  ],
+  [
+   "CG",
+   "twist",
+   35.3,
+   34.38
+  ]
+ ],
+ "sequence": "GAGCTGTCTACGACCAATTGAGCGGCCTCGGCACCGGGATTCTGATTTACGTGACGATCGTCCTCGAAATCGATGTATATATCTGACACGTGCCTGGAGACTAGGGAGTAATCCCCTTGGCGGTTAAAACGCGGGGGACAGCGCGTACGT"
+}
