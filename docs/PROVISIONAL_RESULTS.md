@@ -5,7 +5,7 @@ Every result below was produced **before** the gates passed under the CUDA templ
 Why: on 2026-11-29 the home PC found that DNA template builds depended on GPU visibility (see `docs/SEED_NOTES.md`, "DNA template platform: CUDA standard"). The full gate procedure also showed that production ran from local copies (`model_flex_v1123`, `explicit_ion/model`) outside the container. The user's rule is no shortcuts during validation: a set is accepted only after a check, never because it "should be identical".
 
 Facts that apply to everything here:
-- Code: before 11/28, everything ran from local copies with no commit. Today the local `explicit_ion/model` and `model_flex_v1123` on the MD PC differ from `f7bd473` only by CRLF line endings, CG_ROOT path lines and the cg_platform additions (MD PC session, `diff -r --strip-trailing-cr`). But local files were edited during the period (e.g. DT_RAMP in `run_array2.py` 11/15, `run_pair2d_rules.py` added 11/18), so today's equality does not prove which code ran on a given date. `provenance.json` with code sha256 exists only from 11/23 on (stiffness_1123, g1_fx_1129).
+- Code: before 11/28, everything ran from local copies with no commit. Today the local `explicit_ion/model` and `model_flex_v1123` on the MD PC differ from `f7bd473` only by CRLF line endings, CG_ROOT path lines and the cg_platform changes: `force_template_platform` calls, removal of the no-pdbfixer fallback in `flex_model.dna_parser` (aa= path), and a `template_platform` record in `build_check.py` (MD PC session, `diff -r --strip-trailing-cr`). But local files were edited during the period (e.g. DT_RAMP in `run_array2.py` 11/15, `run_pair2d_rules.py` added 11/18), so today's equality does not prove which code ran on a given date. `provenance.json` with code sha256 exists only from 11/23 on (stiffness_1123, g1_fx_1129).
 - Templates: every MD PC template build had a GPU visible, so all are CUDA-rounded, which is the same state as the standard. Office local runs used the office pip environment, whose builds differ from nucmd (`system_xml_sha` e97e9d…, 11/28).
 - Paths: MD PC WSL `~/md_nucleosome_WT/explicit_ion/`, copies in Dropbox `explicit_ion/`; office local runs in `C:\Users\nossk\flex_runs_local`.
 
@@ -39,7 +39,7 @@ Status column: **provisional** until the check is done, then **checked <date> <r
 - Check: compare the provenance code sha256 with the repo files. No rerun now; the G1 F-x rerun (set 3) tests the same model property more strongly.
 
 ## 3. G1 F-x, 600 bp (`g1_fx_1129`)
-- F10pN and F7pN 60 ns each; F5pN 41 ns (paused 18:47:46 at the 41.0 ns checkpoint). 11/29, 3080.
+- F10pN and F7pN 60 ns each; F5pN 41 ns (paused 18:47:46 at the 41.0 ns checkpoint). 11/29, 3080. The "exit-paused" line at the end of `F5pN/run.log` was added by hand at the pause; it is not a pull_mono message.
 - Code: local `model_flex_v1123` via nucmd, outside the container; provenance present. Template: `g1fx_tpl.py` with the GPU visible, then cg + template in-run.
 - Supports: nothing yet.
 - Check:
@@ -57,9 +57,12 @@ Status column: **provisional** until the check is done, then **checked <date> <r
 - Check: rebuild-only comparison of run1 in the container (particles, E_before_min, template sha). The arrays will be rerun under the final settings for any paper figure.
 
 ## 5. Stage-1 port checks (`port_check/`, `full_check/`, `openabc_check/`, `lmp_long/`), 11/17–11/21
-- CPU/Reference evaluations against the authors' LAMMPS. Template via build_system (fix_pdb), GPU visible.
+- `port_check/`, `full_check/`, `openabc_check/`: OpenMM builds evaluated on CPU/Reference against the authors' LAMMPS. Template via build_system (x3dna/fix_pdb in-run, Atomic.*.pdb), GPU visible.
+- `lmp_long/`: a LAMMPS run of the authors' own code (long.in, data.prot_dna_ions, log.lammps). It is the LAMMPS-side reference, not an OpenMM build, so the template-platform issue does not apply.
 - Supports: the term-by-term equivalence claim (cross stacking solved by the authors' rules, parameter agreement).
-- Check: rerun port_check in the container (CPU evaluation; a GPU is now needed for the template) and compare its JSON. Gate b already covers the parameter audit.
+- Check:
+  - OpenMM sets: rerun port_check in the container (CPU evaluation; a GPU is now needed for the template) and compare its JSON. Gate b already covers the parameter audit.
+  - `lmp_long/`: confirm the reference input and output are unchanged (byte sha256); no rerun.
 
 ## 6. Office local flex runs (2070S, office pip env), 11/21–11/22
 - `C:\Users\nossk\flex_runs_local`:
