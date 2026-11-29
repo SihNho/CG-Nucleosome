@@ -58,4 +58,18 @@ Two principles:
 ## Stage 5: all-atom (optional)
 - Back-map selected CG scenes, such as tail–acidic patch contacts or the moment before inner-turn opening, and run short all-atom simulations.
 
-Tracking: GitHub Project "In silico assay for nucleosome array interaction" (one issue per stage). The board is the whiteboard artifact "뉴클레오솜 배열 MD 계획".
+## Tracking and coordination (GitHub is the hub, from 2026-11-29)
+- **Project:** "In silico assay for nucleosome array interaction" (SihNho, #1). Fields:
+  - Status: Todo, In Progress, Done
+  - Machine: MD PC 3080, Home 3080 Ti, Office 2070S, All PCs. It shows which PC owns or ran the item.
+- **Issues:**
+  - stage issues (label `roadmap`): #1–#6 for stages 0–5
+  - task issues (label `task`): each says "Part of #N"
+- **Rules for every session (MD PC, home PC, office PC):**
+  1. Before starting a task, set its Status to In Progress and its Machine field, and comment what will run where. Include the PC, GPU, commit and image tag.
+  2. When a run finishes, comment the result on the issue: the values, the output path on that PC, and the gate or comparison outcome. Large outputs stay local. Curated results go to Dropbox `results/` (`docs/RESULTS_CONVENTION.md`).
+  3. Work split across PCs is tracked in comments on one issue (e.g. the G1 F-x forces per PC).
+  4. Decisions that are the user's stay with the user. A session records the decision on the issue, quoting the user's words, and never treats another session's comment as approval.
+  5. Code changes go through a branch and the user's approval of the file list before they reach main.
+- Direct session-to-session messages are still allowed for urgent coordination. Anything decided or measured goes on the issue too.
+- The whiteboard artifact "뉴클레오솜 배열 MD 계획" stays as a visual overview. GitHub is the source of truth for status.
