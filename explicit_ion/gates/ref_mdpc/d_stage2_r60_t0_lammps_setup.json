@@ -25,7 +25,11 @@
   "9": 5398,
   "10": 10796
  },
- "E_before_min": 5807.219673854585,
- "E_after_min": -8208.601227490395,
- "build_s": 64.81730890274048
+ "E_before_min": 5807.2196143295,
+ "E_after_min": -6672.230012640696,
+ "build_s": 74.19593954086304,
+ "template_platform": "CUDA",
+ "template_precision": "single",
+ "template_device_index": "0",
+ "template_device_name": "NVIDIA GeForce RTX 3080"
 }
