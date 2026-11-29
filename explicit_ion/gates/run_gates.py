@@ -184,7 +184,15 @@ if "d" in gates:
     ENV.update(DNA_RULES="lammps", RSTART_MIN_A="80")
     rc, dt = sh([PY, f"{E}/model/run_pair2d_rules.py", d, "60", "0", "19505", "260", "19737", "60", "0", a.device],
                 work, f"{work}/{name}.log")
-    g = dict(rc=rc, seconds=round(dt), fails=[])
+    g = dict(rc=rc, seconds=round(dt), fails=[], device_index=a.device,
+             cuda_visible_devices=ENV.get("CUDA_VISIBLE_DEVICES"), cuda_device_order=ENV.get("CUDA_DEVICE_ORDER"))
+    try:   # record which GPU the window ran on (same visibility and DeviceIndex as the run above)
+        import openmm as mm
+        _s = mm.System(); _s.addParticle(1.0)
+        _c = mm.Context(_s, mm.VerletIntegrator(0.001), mm.Platform.getPlatformByName("CUDA"), {"DeviceIndex": a.device})
+        g["device_name"] = _c.getPlatform().getPropertyValue(_c, "DeviceName"); del _c
+    except Exception as e:
+        g["device_name"] = f"unknown ({str(e)[:80]})"
     if rc == 0:
         s = json.load(open(f"{d}/setup.json")); ref = json.load(open(f"{REF}/{name}_setup.json"))
         for k in ("particles", "n_macro", "Na", "Mg", "Cl", "n_rule_excl", "pme", "seed", "ndof", "rstart_A", "dna_rules"):
