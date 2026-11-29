@@ -2,7 +2,9 @@
 
   python gates/run_gates.py [--gates a,b,c] [--cuda --device 0] [--tag <image tag>] [--make-ref]
 
-Gates (CPU unless --cuda):
+Every gate needs a visible GPU (since 2026-11-29): DNA templates go through OpenABC's fix_pdb, which runs on CUDA single
+via model/cg_platform.py (the CUDA template standard). Energies in a stay on the Reference platform. --cuda adds gate d.
+Pin one GPU (scripts/cgrun.sh, or CUDA_VISIBLE_DEVICES); --device also sets CG_TPL_DEVICE for the template builds.
   a  model_flex build fingerprint (tests/build_check.py) for dna_rules openabc and lammps, Reference platform.
      Exact: particle/ion counts, exclusions, natives, mass and charge sums, positions_sha.  |dE| <= 1e-6 kcal/mol per
      force group.  system_xml_sha is reported only (it differs between envs that give identical energies).
@@ -17,7 +19,8 @@ Gates (CPU unless --cuda):
 Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  X3DNA must point to x3dna v2.4;
 gates b, c and d all call it (b and d through from_atomistic_pdb).  Only gate a runs without x3dna.
 Every script reads CG_ROOT (same default), and this script exports the resolved CG_ROOT to the steps it runs.
-Output: $CG_OUT (default $CG_ROOT/gates_out)/gates_<tag>_<host>.json.  --make-ref writes the reference files instead.
+Output: $CG_OUT (default $CG_ROOT/gates_out)/gates_<tag>_<host>.json.  --make-ref writes the reference files instead,
+for a, b and c only: gate d has no make-ref path, so its ref (identical to the 11/22 production window) is never rewritten.
 """
 import os, sys, json, re, hashlib, argparse, subprocess, platform, shutil, tempfile, time
 
@@ -40,9 +43,9 @@ TPL = f"{E}/array/n12_l20_Mg1mM/run1/cg_dna_template.pdb"
 RS = f"{ROOT}/ref/Explicit_Ion_Chromatin/Examples/single_nucleosome/setup"
 ENV = dict(os.environ, OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "2"),
            OPENMM_CPU_THREADS=os.environ.get("OPENMM_CPU_THREADS", "2"))
-if not a.cuda:
-    ENV["CUDA_VISIBLE_DEVICES"] = ""   # CPU gates must not see any GPU; with --cuda the caller's visibility is kept
-                                       # (an empty value would hide every GPU and gate d fails with CUDA_ERROR_NO_DEVICE)
+# Every gate keeps the caller's GPU visibility: DNA templates are built on CUDA single (model/cg_platform.py), and
+# hiding the GPU for a-c (as before 2026-11-29) built CPU templates that production never used.
+ENV.setdefault("CG_TPL_DEVICE", a.device)   # templates on the same visible device as gate d
 
 
 def sh(cmd, cwd, log):

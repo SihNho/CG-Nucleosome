@@ -24,9 +24,10 @@ import openmm as mm, openmm.app as app, openmm.unit as unit
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "model"))
 import explicit_ion_model as eim
+import cg_platform
 from openabc.forcefields import SMOG3SPN2Model
 from openabc.forcefields.parsers import DNA3SPN2Parser, SMOGParser
-from openabc.utils.helper_functions import parse_pdb, write_pdb
+from openabc.utils.helper_functions import parse_pdb
 from openabc.utils.chromatin_helper_functions import _histone_tail_atoms
 
 NPH = 974                                  # CA beads per octamer
@@ -105,14 +106,13 @@ def dna_parser(spec, prefix, k):
     """spec: str (atomistic pdb, x3dna template) or dict(cg=<CG pdb>, template=<superset CG template pdb>)
     or dict(aa=<atomistic pdb>, template=<superset CG template pdb>)."""
     if isinstance(spec, str):
+        cg_platform.force_template_platform()   # atomistic input goes through fix_pdb: CUDA single, explicit
         return DNA3SPN2Parser.from_atomistic_pdb(spec, f"{prefix}_dna_{k}.pdb", temp_from_x3dna=True)
     if "aa" in spec:
-        try:
-            import pdbfixer  # noqa: F401  (OpenABC's fix_pdb needs it)
-            d = DNA3SPN2Parser.from_atomistic_pdb(spec["aa"], f"{prefix}_dna_{k}.pdb", default_parse=False)
-        except ImportError:        # without pdbfixer: coarse-grain the (complete) atomistic pdb directly
-            d = DNA3SPN2Parser(); d.atoms = DNA3SPN2Parser.aa_to_cg(parse_pdb(spec["aa"]), PSB_order=True)
-            write_pdb(d.atoms, f"{prefix}_dna_{k}.pdb")
+        # No fallback without pdbfixer: coarse-graining the raw pdb equals the CPU-built state, not the CUDA standard.
+        import pdbfixer  # noqa: F401  (OpenABC's fix_pdb needs it; ImportError is deliberate)
+        cg_platform.force_template_platform()
+        d = DNA3SPN2Parser.from_atomistic_pdb(spec["aa"], f"{prefix}_dna_{k}.pdb", default_parse=False)
     else:
         d = DNA3SPN2Parser(); d.atoms = parse_pdb(spec["cg"])
     d.parse_config_file()

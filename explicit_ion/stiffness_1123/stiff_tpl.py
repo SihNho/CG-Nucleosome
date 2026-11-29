@@ -7,8 +7,8 @@ Usage: python stiff_tpl.py <outdir>
 import os, sys, re, json, shutil
 import numpy as np, pandas as pd
 W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
-sys.path.insert(0, f"{W}/explicit_ion/model_flex_v1123")
-import inputs
+sys.path.insert(0, f"{W}/explicit_ion/model_flex_v1123"); sys.path.insert(0, f"{W}/explicit_ion/model")
+import inputs, cg_platform
 from openabc.forcefields.parsers import DNA3SPN2Parser
 from openabc.utils.helper_functions import parse_pdb
 
@@ -29,7 +29,8 @@ for v in ns.values():
                 auth[o.stea + o.steb] = dict(twist=o.twist, roll=o.roll, tilt=o.tilt, shift=o.shift, slide=o.slide, rise=o.rise)
 assert len(auth) == 16, len(auth)
 
-rec = dict(sequence=seq, source_template=TPL, bare_start=100)
+rec = dict(sequence=seq, source_template=TPL, bare_start=100,
+           **cg_platform.force_template_platform())   # build_x3dna_template -> fix_pdb: CUDA single, explicit
 for variant in ("openabc", "authors"):
     d = DNA3SPN2Parser(dna_type="B_curved")
     d.atoms = parse_pdb("bare150_src_cg.pdb")

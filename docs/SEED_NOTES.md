@@ -22,7 +22,7 @@ Scope: code and small inputs only. Not included: trajectories, checkpoints, syst
 
 ## Gates (`explicit_ion/gates/run_gates.py`)
 ```
-CG_ROOT=<root> CG_OUT=<dir> X3DNA=/opt/x3dna python explicit_ion/gates/run_gates.py --tag <image tag>          # a, b, c on CPU
+CG_ROOT=<root> CG_OUT=<dir> X3DNA=/opt/x3dna python explicit_ion/gates/run_gates.py --tag <image tag>          # a, b, c (need a GPU since 11/29)
 ... --cuda --device 0                                                                                       # + d (GPU, about 1 min)
 ```
 - **a: model_flex build fingerprint.** Both `dna_rules`, Reference platform. Exact on counts, exclusions, `positions_sha`, mass and charge sums. |ΔE| ≤ 1e-6 kcal/mol per force group. `system_xml_sha` is reported but not gated.
@@ -53,6 +53,37 @@ The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (
   - Windows paths (`\\wsl.localhost\...`, `D:\Sihyeong\...`) in `scripts_mdpc/sync_*.ps1`, and `~/miniconda3/envs/nucmd`, `/usr/lib/wsl/lib` in `scripts_mdpc/*.sh`: MD PC-only helpers
 - `build/build_tetranucleosome.py` (imported by `model/build_array.py` and `build_twostart.py` through `$CG_ROOT/build`) was added in the next commit; it needs PyMOL (`pymol-open-source` is in the lock).
 - Scratchpad paths: none remain in the seed (`install_model.sh` and similar were left out).
+
+## DNA template platform: CUDA standard (2026-11-29)
+- **Finding.** `DNA3SPN2Parser.from_atomistic_pdb` → `openabc.utils.fix_pdb` → `PDBFixer.addMissingHydrogens` →
+  `openmm.app.Modeller.addHydrogens` creates an OpenMM Context with no platform (modeller.py:1101). With a GPU visible,
+  OpenMM picks CUDA single, and reading the positions back rounds every heavy-atom coordinate to float32 (~3e-5 Å at
+  450 Å). With the GPU hidden it picks CPU and keeps double. The same code therefore built two template states:
+  - CUDA-rounded: the production builds checked so far (all MD PC launchers kept the GPU visible: stage-2 windows,
+    stiffness_1123 templates, g1fx; array templates probably too but unverified), and the gate d ref (= the 11/22
+    window's setup.json). The committed `stiffness_1123/templates/cg_tpl_{openabc,authors}_template.pdb` (MD PC RTX 3080,
+    11/23) are byte-identical to the CUDA state built on home and office (sha256 2bcb2421… / 607059e5…).
+  - CPU-built: the 11/28 `ref_mdpc` a–c refs (`--make-ref` without `--cuda` hid the GPU, 05a4bb0).
+  Gate b failed on home and office whenever it ran with `--cuda` (DNA r0/θ0/φ0 rows only); see the home PC's
+  `analysis/gate_b/NOTES.md`.
+- **GPU independence.** aa_to_cg drops hydrogens, so the GPU-minimized H never reach the beads. The inputs used so far
+  (x3dna templates, `nucleosome_dna.pdb`, mono187) have no missing heavy atoms. So a CUDA template is a pure IEEE float32
+  rounding. c templates are byte-identical on the RTX 3080 Ti (home), RTX 2070 Super (office) and RTX 3080 (MD PC, the committed
+  stiffness templates). Unpatched code with the GPU visible gives exactly the patched results (gates a-d, home PC).
+  **Caveat:** an input with missing heavy atoms would put GPU-minimized heavy atoms into the beads. Check new inputs
+  with PDBFixer `findMissingAtoms`.
+- **Fix (this commit).** `explicit_ion/model/cg_platform.py: force_template_platform()` wraps `fix_pdb` so that PDBFixer runs on
+  CUDA, Precision single, DeviceIndex `CG_TPL_DEVICE` (default 0; refuses when more than one GPU is visible and none is
+  pinned). It fails without CUDA, and other Contexts are unaffected. It is called in `explicit_ion_model.build_system`,
+  `flex_model.dna_parser` (the no-pdbfixer fallback now raises) and `stiff_tpl.py`. `setup.json` (run_pair2d_rules),
+  build_check output and `templates.json` record `template_platform / precision / device`. `run_gates.py` no longer
+  hides the GPU for a–c.
+- **Unchanged by the fix.** Production templates before this commit were already CUDA-rounded, so the fix makes the
+  existing state explicit. The d ref stays.
+- **Replaced.** The 11/28 CPU-built a–c refs in `ref_mdpc/`. New refs are made with the GPU visible, after candidate refs from
+  home, office and MD PC are compared byte for byte.
+- Scripts outside this repo that build templates (e.g. the MD PC's `g1fx_tpl.py`) must call `force_template_platform()` too,
+  or they depend on GPU visibility again.
 
 ## Other notes
 - `model_flex_v1123` is named after its copy date; `stiff_tpl.py`/`stiff_run.sh` import it by that name. Rename to `model_flex` only together with those two files.

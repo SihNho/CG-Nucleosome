@@ -18,6 +18,7 @@ import numpy as np, pandas as pd
 import openmm as mm, openmm.app as app, openmm.unit as unit
 from openabc.forcefields import SMOG3SPN2Model
 from openabc.forcefields.parsers import DNA3SPN2Parser, SMOGParser
+import cg_platform
 
 KCAL = 4.184
 QQR2E = 332.06371            # kcal*A/mol
@@ -159,6 +160,7 @@ def build_system(prot_pdbs, dna_pdb, pair_coeff, ion_types, box_nm, rigid_groups
     dna_rules: "openabc" (default; what every run up to 2026-11-18 used) or "lammps" (base pairing and cross stacking
     follow the authors' pair_3spn2.cpp, see apply_lammps_dna_rules)."""
     assert dna_rules in ("openabc", "lammps"), dna_rules
+    cg_platform.force_template_platform()   # DNA templates: CUDA single, explicit (see cg_platform.py)
     model = SMOG3SPN2Model()
     for k, p in enumerate(prot_pdbs):
         h = SMOGParser.from_atomistic_pdb(p, f"{workdir_prefix}_histone_{k}.pdb", default_parse=False)

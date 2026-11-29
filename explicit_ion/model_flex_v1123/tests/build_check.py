@@ -57,5 +57,6 @@ res["bare150"] = fingerprint("bare", [], dict(cg="bare_dna_cg.pdb", template=tmp
 prot, nbp = inputs.mono_from_array(arr, 5, 20, 167, "mono_dna.pdb")
 res["mono187"] = fingerprint("mono", [prot], dict(aa="mono_dna.pdb", template=tmpl), ["mono_dna.pdb"],
                              np.array([30.0, 30.0, 40.0]))
+res["template_platform"] = fm.cg_platform.template_platform_info()   # which DNA template state (cg_platform.py)
 json.dump(res, open(outp, "w"), indent=1)
 print(json.dumps(res, indent=1))

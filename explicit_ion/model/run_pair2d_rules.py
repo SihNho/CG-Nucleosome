@@ -135,7 +135,8 @@ else:
     ctx.setVelocitiesToTemperature(300 * unit.kelvin, seed)
     json.dump(dict(r0_A=r0, theta0_deg=th0, k_r=KR, k_theta=KTH, rstart_A=rstart, Na=nNa, Mg=nMg, Cl=nCl, box_nm=box,
                    particles=info["n"], n_macro=nm, pme=list(pme), thermostat=thermo, dt_fs=10, seed=seed, ndof=ndof,
-                   dna="601 147 bp threaded on 1KX5 path", dna_rules=RULES, n_rule_excl=info["n_rule_excl"], E_before_min=e0, E_after_min=e1, build_s=time.time() - t0),
+                   dna="601 147 bp threaded on 1KX5 path", dna_rules=RULES, n_rule_excl=info["n_rule_excl"], E_before_min=e0, E_after_min=e1, build_s=time.time() - t0,
+                   **(eim.cg_platform.template_platform_info() or {})),   # DNA template state, see cg_platform.py
               open("setup.json", "w"), indent=1)
     open("cv.csv", "w").write("time_ps,r_nm,theta_deg,epot_kcal,T_K\n")
     print(f"built in {time.time() - t0:.0f} s; particles {info['n']}; r_start {rstart:.0f} A; "
