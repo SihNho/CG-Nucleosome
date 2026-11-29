@@ -16,6 +16,8 @@ Pin one GPU (scripts/cgrun.sh, or CUDA_VISIBLE_DEVICES); --device also sets CG_T
   d  (--cuda only) one stage-2 window build with the authors' rules, r60 theta0, 80 A start, 0 MD steps
      (model/run_pair2d_rules.py): particles, n_rule_excl exact; E_before_min within 0.05 kcal/mol (mixed precision,
      provisional tolerance) of the 3080 value.  Uses about one minute of GPU time for the minimisation.
+     E_after_min is reported only, never gated or used as a target: the CUDA minimiser's summation order is not
+     deterministic, and repeated runs of the same code on one GPU spread by ~400 kcal/mol (3080 Ti, 2026-11-29).
 Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  X3DNA must point to x3dna v2.4;
 gates b, c and d all call it (b and d through from_atomistic_pdb).  Only gate a runs without x3dna.
 Every script reads CG_ROOT (same default), and this script exports the resolved CG_ROOT to the steps it runs.
