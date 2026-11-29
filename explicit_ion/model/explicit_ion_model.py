@@ -158,7 +158,9 @@ def build_system(prot_pdbs, dna_pdb, pair_coeff, ion_types, box_nm, rigid_groups
     rigid_groups: iterable of index arrays; pairs inside one group are excluded from all nonbonded terms;
     pme: (real-space cutoff nm, alpha 1/nm, grid points per edge);
     dna_rules: "openabc" (default; what every run up to 2026-11-18 used) or "lammps" (base pairing and cross stacking
-    follow the authors' pair_3spn2.cpp, see apply_lammps_dna_rules)."""
+    follow the authors' pair_3spn2.cpp, see apply_lammps_dna_rules).
+    Needs a visible GPU even when the system is later evaluated on CPU/Reference (port_check, validate_full): the DNA
+    template is built on CUDA single, the CUDA template standard (cg_platform.py)."""
     assert dna_rules in ("openabc", "lammps"), dna_rules
     cg_platform.force_template_platform()   # DNA templates: CUDA single, explicit (see cg_platform.py)
     model = SMOG3SPN2Model()

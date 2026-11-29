@@ -25,6 +25,7 @@ import explicit_ion_model as eim
 out = os.path.abspath(sys.argv[1]); r0 = float(sys.argv[2]); th0 = float(sys.argv[3])
 nNa, nMg, nCl = (int(v) for v in sys.argv[4:7]); box = float(sys.argv[7]); total = int(sys.argv[8]); dev = sys.argv[9]
 thermo = sys.argv[10] if len(sys.argv) > 10 else "nh"
+os.environ.setdefault("CG_TPL_DEVICE", dev)   # DNA template build on the same visible device as the run (cg_platform.py)
 RULES = os.environ.get("DNA_RULES", "openabc")     # run_pair2d_rules.py: the only change from run_pair2d.py
 KR, KTH = 0.01, 0.001
 W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))

@@ -39,6 +39,8 @@ The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (
 - With `model_flex_v1123` the MD PC gives positions_sha 357352c9c58858d3 and E 3272.810911766. Both are identical to the office PC under pandas 3.1 / py3.12.
 - `system_xml_sha` still differs between the two envs (8c1ede… vs e97e9d…) while energies agree, which is why it is not gated.
 - The gate reference is therefore today's run, not the 11/21 json.
+- (11/29) Part of the 11/21 ΔE 1.2e-3 was possibly GPU visibility (see "DNA template platform: CUDA standard": the
+  CUDA vs CPU mono187 template gives the same ΔE). Unverified.
 
 ## Hard-coded paths (fixed in the commit after 430138a)
 - Every script that hard-coded `~/md_nucleosome_WT` now reads `CG_ROOT` with that path as the default, so behaviour is unchanged where `CG_ROOT` is unset (MD PC as it ran):
@@ -64,8 +66,11 @@ The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (
     window's setup.json). The committed `stiffness_1123/templates/cg_tpl_{openabc,authors}_template.pdb` (MD PC RTX 3080,
     11/23) are byte-identical to the CUDA state built on home and office (sha256 2bcb2421… / 607059e5…).
   - CPU-built: the 11/28 `ref_mdpc` a–c refs (`--make-ref` without `--cuda` hid the GPU, 05a4bb0).
-  Gate b failed on home and office whenever it ran with `--cuda` (DNA r0/θ0/φ0 rows only); see the home PC's
-  `analysis/gate_b/NOTES.md`.
+  Gate b failed on home and office whenever it ran with `--cuda` (DNA r0/θ0/φ0 rows only; force constants and protein
+  rows always matched). Ruled out on the home PC: x3dna (identical output on glibc 2.36 and 2.43 and with FMA/AVX2
+  masked), numpy SIMD dispatch, and run-to-run noise. The x3dna .par and output files were byte-identical between the
+  passing and failing runs; only `cg_dna_template.pdb` differed. With `OPENMM_DEFAULT_PLATFORM=CPU` and the GPU visible,
+  gates b and c passed against the CPU refs.
 - **GPU independence.** aa_to_cg drops hydrogens, so the GPU-minimized H never reach the beads. The inputs used so far
   (x3dna templates, `nucleosome_dna.pdb`, mono187) have no missing heavy atoms. So a CUDA template is a pure IEEE float32
   rounding. c templates are byte-identical on the RTX 3080 Ti (home), RTX 2070 Super (office) and RTX 3080 (MD PC, the committed

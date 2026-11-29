@@ -12,33 +12,46 @@ RTX 3080 Ti and RTX 2070 Super.
 Usage: call force_template_platform() before any DNA3SPN2Parser.from_atomistic_pdb / build_x3dna_template call.
 Calling it again does nothing. template_platform_info() returns what was pinned, for setup.json / provenance.
 
-Device: CG_TPL_DEVICE (default "0") is the CUDA DeviceIndex among the visible devices. Inside scripts/cgrun.sh the
-pinned GPU is always device 0. For native runs, pin the GPU with CUDA_VISIBLE_DEVICES or set CG_TPL_DEVICE; with more
-than one GPU visible and neither set, this refuses to choose one.
-No CUDA means an exception, never a silent CPU fallback.
+Device: CG_TPL_DEVICE (default "0") is the CUDA DeviceIndex among the visible devices. Inside scripts/cgrun.sh only the
+pinned GPU is visible, and it is always device 0. For native runs, pin the GPU with CUDA_VISIBLE_DEVICES. With more than
+one GPU visible this refuses to run unless CG_TPL_DEVICE is set AND CUDA_DEVICE_ORDER=PCI_BUS_ID, since CUDA's default
+FASTEST_FIRST numbering can differ from nvidia-smi's and land on someone else's GPU.
+No visible GPU or no CUDA means an exception, never a silent CPU fallback. That includes scripts that only build a system
+and evaluate it on CPU/Reference (gate a, port_check, validate_full): under the standard they need a GPU for the template.
 """
 import os, subprocess
 
 _INFO = None
 
 
-def _template_device():
-    dev = os.environ.get("CG_TPL_DEVICE")
-    if dev:
-        return dev
+def _visible_gpu_count():
     cvd = os.environ.get("CUDA_VISIBLE_DEVICES")
-    if cvd is not None and cvd.strip():
-        n = len([x for x in cvd.split(",") if x.strip()])
-    else:
-        try:
-            out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=30).stdout
-            n = len([l for l in out.splitlines() if l.startswith("GPU ")])
-        except (OSError, subprocess.SubprocessError):
-            raise RuntimeError("cg_platform: cannot count GPUs (nvidia-smi failed); set CG_TPL_DEVICE or CUDA_VISIBLE_DEVICES")
+    if cvd is not None:                       # "" hides every GPU
+        return len([x for x in cvd.split(",") if x.strip()])
+    try:
+        out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError("cg_platform: cannot count GPUs (nvidia-smi failed); pin one with CUDA_VISIBLE_DEVICES")
+    return len([l for l in out.splitlines() if l.startswith("GPU ")])
+
+
+def _template_device():
+    """DeviceIndex (among the visible devices) for the template build. Never chooses among several GPUs on its own."""
+    n = _visible_gpu_count()
+    if n == 0:
+        raise RuntimeError("cg_platform: no visible GPU (CUDA_VISIBLE_DEVICES is empty or nvidia-smi lists none); "
+                           "DNA template builds need CUDA (CUDA template standard)")
+    dev = os.environ.get("CG_TPL_DEVICE")
     if n > 1:
-        raise RuntimeError(f"cg_platform: {n} GPUs visible and none pinned; set CUDA_VISIBLE_DEVICES or CG_TPL_DEVICE "
-                           "(never pick a GPU that may belong to someone else)")
-    return "0"
+        if not dev:
+            raise RuntimeError(f"cg_platform: {n} GPUs visible and none pinned; set CUDA_VISIBLE_DEVICES (preferred) "
+                               "or CG_TPL_DEVICE (never pick a GPU that may belong to someone else)")
+        if os.environ.get("CUDA_DEVICE_ORDER") != "PCI_BUS_ID":
+            # CUDA numbers devices FASTEST_FIRST by default, which can differ from nvidia-smi's index.
+            raise RuntimeError(f"cg_platform: {n} GPUs visible and CG_TPL_DEVICE={dev}, but CUDA_DEVICE_ORDER is not "
+                               "PCI_BUS_ID, so CUDA's device numbering may not match nvidia-smi; set "
+                               "CUDA_DEVICE_ORDER=PCI_BUS_ID or pin one GPU with CUDA_VISIBLE_DEVICES")
+    return dev or "0"
 
 
 def force_template_platform():
