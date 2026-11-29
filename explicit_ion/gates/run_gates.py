@@ -20,7 +20,11 @@ Paths: CG_ROOT (default ~/md_nucleosome_WT) holds explicit_ion/, ref/, tools/.  
 gates b, c and d all call it (b and d through from_atomistic_pdb).  Only gate a runs without x3dna.
 Every script reads CG_ROOT (same default), and this script exports the resolved CG_ROOT to the steps it runs.
 Output: $CG_OUT (default $CG_ROOT/gates_out)/gates_<tag>_<host>.json.  --make-ref writes the reference files instead,
-for a, b and c only: gate d has no make-ref path, so its ref (identical to the 11/22 production window) is never rewritten.
+for every gate it runs. b refs keep only the audit table: warnings and the "Time used" line are dropped, because their
+position and the wall time vary between runs. With --make-ref, d replaces the old ref (until 2026-11-29 a byte copy of
+the 11/22 production window, built outside the container). The old ref's values and the differences from it are kept in
+the output JSON as old_ref_* / d*_vs_old_ref, so the change is reported, not hidden. A d ref is not byte-comparable
+across PCs (build_s, device name, GPU last digits); compare its gated keys and E_before_min instead.
 """
 import os, sys, json, re, hashlib, argparse, subprocess, platform, shutil, tempfile, time
 
@@ -53,6 +57,14 @@ def sh(cmd, cwd, log):
     with open(log, "w") as f:
         r = subprocess.run(cmd, cwd=cwd, env=ENV, stdout=f, stderr=subprocess.STDOUT)
     return r.returncode, time.time() - t0
+
+
+NOISE = re.compile(r"FutureWarning|^  mol\['mass'\]|^Time used|^\s*$")
+
+
+def audit_table(src, dst):
+    """Copy an audit log as a ref, keeping only the table lines (see the docstring)."""
+    open(dst, "w").writelines(l for l in open(src) if not NOISE.search(l))
 
 
 def sha(p):
@@ -123,7 +135,7 @@ if "b" in gates:
                      "--dna", f"{RS}/post_processing/dnaCoord_from_xtal/nucleosome_dna.pdb"], d, f"{d}/audit.txt")
         g = dict(rc=rc, seconds=round(dt), fails=[])
         if rc == 0 and a.make_ref:
-            os.makedirs(REF, exist_ok=True); shutil.copy(f"{d}/audit.txt", f"{REF}/{name}.txt"); g["made_ref"] = True
+            os.makedirs(REF, exist_ok=True); audit_table(f"{d}/audit.txt", f"{REF}/{name}.txt"); g["made_ref"] = True
         elif rc == 0:
             nv, nc = audit_numbers(f"{d}/audit.txt"); rv, rcnt = audit_numbers(f"{REF}/{name}.txt")
             if nc != rcnt:
@@ -205,6 +217,14 @@ if "d" in gates:
         g["dE_after_min"] = s["E_after_min"] - ref["E_after_min"]
         if abs(g["dE_before_min"]) > 0.05:
             g["fails"].append(f"E_before_min {s['E_before_min']} vs ref {ref['E_before_min']} (tol 0.05)")
+        if a.make_ref:   # replace the ref, but keep what it was and how far the new build is from it
+            g.update(old_ref_E_before_min=ref["E_before_min"], old_ref_E_after_min=ref["E_after_min"],
+                     old_ref_template=ref.get("template_platform", "not recorded (pre-2026-11-29)"),
+                     dE_before_min_vs_old_ref=g.pop("dE_before_min"), dE_after_min_vs_old_ref=g.pop("dE_after_min"))
+            # an energy shift is what a remake may change; a different system (counts, seed, rules) is not: keep the old ref
+            g["fails"] = [f for f in g["fails"] if not f.startswith("E_before_min")]
+            if not g["fails"]:
+                shutil.copy(f"{d}/setup.json", f"{REF}/{name}_setup.json"); g["made_ref"] = True
     else:
         g["fails"].append(f"run_pair2d_rules exit {rc}, see {name}.log")
     g["pass"] = rc == 0 and not g["fails"]
@@ -214,4 +234,5 @@ res["all_pass"] = all(g["pass"] for g in res["gates"].values()) and not a.make_r
 outp = f"{OUT}/gates_{a.tag}_{platform.node()}.json" if not a.make_ref else f"{OUT}/make_ref_{platform.node()}.json"
 json.dump(res, open(outp, "w"), indent=1)
 print(json.dumps(res, indent=1)); print("written", outp)
-sys.exit(0 if (res["all_pass"] or a.make_ref) else 1)
+ok_steps = all(g["pass"] for g in res["gates"].values())   # with --make-ref: every ref was made (d refuses a changed system)
+sys.exit(0 if (res["all_pass"] or (a.make_ref and ok_steps)) else 1)
