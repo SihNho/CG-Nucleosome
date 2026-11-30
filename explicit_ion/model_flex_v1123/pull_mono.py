@@ -56,6 +56,10 @@ ap.add_argument("--dt", type=float, default=10.0, help="fs"); ap.add_argument("-
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--dna-rules", default="openabc", choices=("openabc", "lammps"),
                 help="DNA base-pair / cross-stacking rules (flex_model.build_flex_system)")
+ap.add_argument("--base-steps", default="openabc", choices=("openabc", "authors"),
+                help="base-step table of the DNA template (model/base_steps.py)")
+ap.add_argument("--template-base-steps", default="openabc", choices=("openabc", "authors"),
+                help="table that built --template (the array cg_dna_template.pdb: openabc); must equal --base-steps")
 ap.add_argument("--duty", type=float, default=1.0,
                 help="GPU duty cycle (0-1]: after each chunk sleep so that compute time / wall time ~ duty "
                      "(leaves the GPU free for other work on a shared PC)")
@@ -77,16 +81,18 @@ t0 = time.time()
 if a.bare:
     assert tmpl, "--bare needs --template"
     inputs.bare_dna_cg(tmpl, a.bare, "bare_dna_cg.pdb", start=a.bare_start)
-    prots, spec, nbp = [], dict(cg="bare_dna_cg.pdb", template=tmpl), a.bare
+    prots, spec, nbp = [], dict(cg="bare_dna_cg.pdb", template=tmpl, template_base_steps=a.template_base_steps), a.bare
     qm = fm.macro_charge([], ["bare_dna_cg.pdb"])
 else:
     prot, nbp = inputs.mono_from_array(array_dir, a.k, a.flank, a.nrl, "mono_dna.pdb")
-    prots, spec = [prot], (dict(aa="mono_dna.pdb", template=tmpl) if tmpl else "mono_dna.pdb")
+    prots, spec = [prot], (dict(aa="mono_dna.pdb", template=tmpl, template_base_steps=a.template_base_steps)
+                           if tmpl else "mono_dna.pdb")
     qm = fm.macro_charge(prots, ["mono_dna.pdb"])
 nNa, nMg, nCl = fm.ion_numbers(box, a.na, a.mg, qm)
 ion_types = np.array([35] * nNa + [36] * nMg + [37] * nCl)
 model, system, info = fm.build_flex_system(prots, [spec], pc, ion_types, box, rigid_group_file=rf,
-                                           native_scales=scales, prefix="cg", dna_rules=a.dna_rules)
+                                           native_scales=scales, prefix="cg", dna_rules=a.dna_rules,
+                                           base_steps=a.base_steps)
 nm = info["n_macro"]
 assert abs(info["q"].sum()) < 1e-6
 idx = ng.NuclIndex(info["atoms"], info["tail"])

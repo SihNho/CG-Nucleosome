@@ -8,7 +8,7 @@ import os, sys, re, json, shutil
 import numpy as np, pandas as pd
 W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 sys.path.insert(0, f"{W}/explicit_ion/model_flex_v1123"); sys.path.insert(0, f"{W}/explicit_ion/model")
-import inputs, cg_platform
+import inputs, cg_platform, base_steps as bsteps
 from openabc.forcefields.parsers import DNA3SPN2Parser
 from openabc.utils.helper_functions import parse_pdb
 
@@ -17,17 +17,7 @@ TPL = f"{W}/explicit_ion/array/n12_l20_Mg1mM/run1/cg_dna_template.pdb"
 seq = inputs.bare_dna_cg(TPL, 150, "bare150_src_cg.pdb", start=100)
 print("sequence", len(seq), seq)
 
-# authors' table
-BS = f"{W}/ref/Explicit_Ion_Chromatin/Code/example_lammps_src/USER-3SPN2/utils/BaseSteps.py"
-ns = {}
-exec(compile(re.sub(r"^\s*print .*$", "", open(BS).read(), flags=re.M), BS, "exec"), ns)
-auth = {}
-for v in ns.values():
-    if isinstance(v, list):
-        for o in v:
-            if hasattr(o, "twist"):
-                auth[o.stea + o.steb] = dict(twist=o.twist, roll=o.roll, tilt=o.tilt, shift=o.shift, slide=o.slide, rise=o.rise)
-assert len(auth) == 16, len(auth)
+# authors' table: model/base_steps.py (the same table the model option base_steps="authors" uses)
 
 rec = dict(sequence=seq, source_template=TPL, bare_start=100,
            **cg_platform.force_template_platform())   # build_x3dna_template -> fix_pdb: CUDA single, explicit
@@ -35,16 +25,7 @@ for variant in ("openabc", "authors"):
     d = DNA3SPN2Parser(dna_type="B_curved")
     d.atoms = parse_pdb("bare150_src_cg.pdb")
     d.parse_config_file()
-    st = d.base_step_geometry
-    changed = []
-    if variant == "authors":
-        for i, r in st.iterrows():
-            k = r["stea"] + r["steb"]
-            for c in ("twist", "roll", "tilt", "shift", "slide", "rise"):
-                if abs(float(r[c]) - auth[k][c]) > 1e-6:
-                    changed.append((k, c, float(r[c]), auth[k][c]))
-                    st.loc[i, c] = auth[k][c]
-        d.base_step_geometry = st
+    changed = bsteps.apply(d, variant)
     print(variant, "changed cells:", changed)
     rec[variant] = dict(changed=changed)
     d.build_x3dna_template(temp_name=f"tpl_{variant}")

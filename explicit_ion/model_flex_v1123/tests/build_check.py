@@ -17,6 +17,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--template", required=True); ap.add_argument("--array", required=True)
 ap.add_argument("--pair-coeff", required=True); ap.add_argument("--out", required=True)
 ap.add_argument("--dna-rules", default="openabc", choices=("openabc", "lammps"))
+ap.add_argument("--base-steps", default="openabc", choices=("openabc", "authors"))
+ap.add_argument("--template-base-steps", default="openabc", choices=("openabc", "authors"))
 a = ap.parse_args()
 tmpl, arr, pc, outp = (os.path.abspath(p) for p in (a.template, a.array, a.pair_coeff, a.out))
 work = tempfile.mkdtemp(prefix="build_check_"); os.chdir(work)
@@ -27,7 +29,7 @@ def fingerprint(name, prots, spec, cg_pdbs, box):
     nNa, nMg, nCl = fm.ion_numbers(box, 150.0, 2.0, qm)
     ion_types = np.array([35] * nNa + [36] * nMg + [37] * nCl)
     model, system, info = fm.build_flex_system(prots, [spec], pc, ion_types, box, prefix=f"cg_{name}",
-                                                dna_rules=a.dna_rules)
+                                                dna_rules=a.dna_rules, base_steps=a.base_steps)
     idx = ng.NuclIndex(info["atoms"], info["tail"])
     macro = inputs.orient_along_z(model.atoms[["x", "y", "z"]].to_numpy(float) / 10.0, idx.end1, idx.end2,
                                   np.array([box[0] / 2, box[1] / 2, 0.0]))
@@ -50,12 +52,12 @@ def fingerprint(name, prots, spec, cg_pdbs, box):
 
 
 res = dict(host=platform.node(), python=platform.python_version(), openmm=mm.__version__,
-           dna_rules=a.dna_rules, numpy=np.__version__, pandas=__import__("pandas").__version__)
+           dna_rules=a.dna_rules, base_steps=a.base_steps, numpy=np.__version__, pandas=__import__("pandas").__version__)
 inputs.bare_dna_cg(tmpl, 150, "bare_dna_cg.pdb", start=100)
-res["bare150"] = fingerprint("bare", [], dict(cg="bare_dna_cg.pdb", template=tmpl), ["bare_dna_cg.pdb"],
+res["bare150"] = fingerprint("bare", [], dict(cg="bare_dna_cg.pdb", template=tmpl, template_base_steps=a.template_base_steps), ["bare_dna_cg.pdb"],
                              np.array([30.0, 30.0, 70.0]))
 prot, nbp = inputs.mono_from_array(arr, 5, 20, 167, "mono_dna.pdb")
-res["mono187"] = fingerprint("mono", [prot], dict(aa="mono_dna.pdb", template=tmpl), ["mono_dna.pdb"],
+res["mono187"] = fingerprint("mono", [prot], dict(aa="mono_dna.pdb", template=tmpl, template_base_steps=a.template_base_steps), ["mono_dna.pdb"],
                              np.array([30.0, 30.0, 40.0]))
 res["template_platform"] = fm.cg_platform.template_platform_info()   # which DNA template state (cg_platform.py)
 json.dump(res, open(outp, "w"), indent=1)

@@ -1,33 +1,14 @@
-"""Run port_check/param_audit.py with the authors' base-step table (BaseSteps.py) patched into OpenABC's DNA parser.
+"""Run port_check/param_audit.py with the OpenABC or the authors' base-step table (BaseSteps.py).
 If the authors' LAMMPS lists were built from that table, the DNA r0/theta0/phi0 differences should shrink.
   python audit_authors_tbl.py <table openabc|authors> --ref ... --prot ... --dna ...
+Since 2026-11-30 the table goes through the model option eim.build_system(base_steps=...) (model/base_steps.py),
+the same path as production builds; before that this script patched OpenABC's parser itself (same table, same cells).
 """
-import os, sys, re, runpy
-W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
+import os, sys, runpy
+HERE = os.path.dirname(os.path.abspath(__file__))
 which = sys.argv.pop(1)
-if which == "authors":
-    BS = f"{W}/ref/Explicit_Ion_Chromatin/Code/example_lammps_src/USER-3SPN2/utils/BaseSteps.py"
-    ns = {}
-    exec(compile(re.sub(r"^\s*print .*$", "", open(BS).read(), flags=re.M), BS, "exec"), ns)
-    auth = {}
-    for v in ns.values():
-        if isinstance(v, list):
-            for o in v:
-                if hasattr(o, "twist"):
-                    auth[o.stea + o.steb] = o
-    from openabc.forcefields.parsers import DNA3SPN2Parser
-    orig = DNA3SPN2Parser.parse_config_file
-    def patched(self, *a, **k):
-        orig(self, *a, **k)
-        st = self.base_step_geometry
-        for i, r in st.iterrows():
-            o = auth[r["stea"] + r["steb"]]
-            for c in ("twist", "roll", "tilt", "shift", "slide", "rise"):
-                st.loc[i, c] = getattr(o, c)
-        self.base_step_geometry = st
-    DNA3SPN2Parser.parse_config_file = patched
-    print("base-step table: authors' BaseSteps.py")
-else:
-    print("base-step table: OpenABC 3SPN2.conf")
-sys.argv[0] = f"{W}/explicit_ion/port_check/param_audit.py"
+assert which in ("openabc", "authors"), which
+print("base-step table:", "authors' BaseSteps.py" if which == "authors" else "OpenABC 3SPN2.conf")
+sys.argv[0] = os.path.join(HERE, "param_audit.py")
+sys.argv += ["--base-steps", which]
 runpy.run_path(sys.argv[0], run_name="__main__")

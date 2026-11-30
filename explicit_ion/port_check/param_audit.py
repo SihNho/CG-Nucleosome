@@ -1,6 +1,7 @@
 """Parameter-by-parameter audit: OpenMM port (OpenABC tables) vs the authors' LAMMPS input files, single nucleosome.
 
-  python param_audit.py --ref LMP_REF_DIR --prot P --dna D
+  python param_audit.py --ref LMP_REF_DIR --prot P --dna D [--base-steps openabc|authors]
+--base-steps picks the DNA template's base-step table in eim.build_system (model/base_steps.py).
 No dynamics, no GPU. Units printed: A, degrees, kcal/mol.
 """
 import os, sys, argparse, collections
@@ -11,6 +12,7 @@ import explicit_ion_model as eim
 ap = argparse.ArgumentParser()
 for k in ("ref", "prot", "dna"):
     ap.add_argument(f"--{k}", required=True)
+ap.add_argument("--base-steps", default="openabc", choices=("openabc", "authors"))
 a = ap.parse_args()
 for k in ("ref", "prot", "dna"):
     setattr(a, k, os.path.abspath(getattr(a, k)))
@@ -33,7 +35,7 @@ l_mol, l_type, l_q = A[:, 1].astype(int), A[:, 3].astype(int), A[:, 4]
 NM = int((l_type <= 34).sum()); print("macromolecule particles:", NM, " total", len(A))
 
 os.makedirs("param_audit_tmp", exist_ok=True); os.chdir("param_audit_tmp")
-model, system, info = eim.build_system([a.prot], a.dna, PC, l_type[NM:], 60.0)
+model, system, info = eim.build_system([a.prot], a.dna, PC, l_type[NM:], 60.0, base_steps=a.base_steps)
 assert info["n_macro"] == NM
 atoms = info["atoms"]
 

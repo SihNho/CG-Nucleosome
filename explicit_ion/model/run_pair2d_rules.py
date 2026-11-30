@@ -27,6 +27,7 @@ nNa, nMg, nCl = (int(v) for v in sys.argv[4:7]); box = float(sys.argv[7]); total
 thermo = sys.argv[10] if len(sys.argv) > 10 else "nh"
 os.environ.setdefault("CG_TPL_DEVICE", dev)   # DNA template build on the same visible device as the run (cg_platform.py)
 RULES = os.environ.get("DNA_RULES", "openabc")     # run_pair2d_rules.py: the only change from run_pair2d.py
+BASE_STEPS = os.environ.get("BASE_STEPS", "openabc")  # DNA template base-step table (base_steps.py)
 KR, KTH = 0.01, 0.001
 W = os.environ.get("CG_ROOT", os.path.expanduser("~/md_nucleosome_WT"))
 PROT = f"{W}/ref/Explicit_Ion_Chromatin/Examples/single_nucleosome/setup/sbm_scripts/single_nucl/smog2/nucleosome_prot.pdb"
@@ -76,7 +77,8 @@ transformed(PROT, "prot2.pdb", R, t); transformed(DNA, "dna2.pdb", R, t)
 ion_types = np.array([35] * nNa + [36] * nMg + [37] * nCl)
 t0 = time.time(); pme = (3.5, 0.877483, int(round(128 * box / 60 / 8) * 8))
 model, system, info = eim.build_system([PROT, "prot2.pdb"], [DNA, "dna2.pdb"], PC, ion_types, box,
-                                       rigid_groups=rigid, p_dna_wca=True, pme=pme, dna_rules=RULES)
+                                       rigid_groups=rigid, p_dna_wca=True, pme=pme, dna_rules=RULES,
+                                       base_steps=BASE_STEPS)
 nm = info["n_macro"]; assert nm == 2 * (NP + ND), nm
 assert abs(info["q"].sum()) < 1e-6, f"system not neutral: {info['q'].sum()}"
 
@@ -136,7 +138,7 @@ else:
     ctx.setVelocitiesToTemperature(300 * unit.kelvin, seed)
     json.dump(dict(r0_A=r0, theta0_deg=th0, k_r=KR, k_theta=KTH, rstart_A=rstart, Na=nNa, Mg=nMg, Cl=nCl, box_nm=box,
                    particles=info["n"], n_macro=nm, pme=list(pme), thermostat=thermo, dt_fs=10, seed=seed, ndof=ndof,
-                   dna="601 147 bp threaded on 1KX5 path", dna_rules=RULES, n_rule_excl=info["n_rule_excl"], E_before_min=e0, E_after_min=e1, build_s=time.time() - t0,
+                   dna="601 147 bp threaded on 1KX5 path", dna_rules=RULES, base_steps=BASE_STEPS, n_rule_excl=info["n_rule_excl"], E_before_min=e0, E_after_min=e1, build_s=time.time() - t0,
                    **(eim.cg_platform.template_platform_info() or {})),   # DNA template state, see cg_platform.py
               open("setup.json", "w"), indent=1)
     open("cv.csv", "w").write("time_ps,r_nm,theta_deg,epot_kcal,T_K\n")

@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "model"))
 import explicit_ion_model as eim
 import cg_platform
+import base_steps as bsteps
 from openabc.forcefields import SMOG3SPN2Model
 from openabc.forcefields.parsers import DNA3SPN2Parser, SMOGParser
 from openabc.utils.helper_functions import parse_pdb
@@ -102,12 +103,21 @@ def template_from_superset(target_atoms, template_pdb):
     return out
 
 
-def dna_parser(spec, prefix, k):
+def dna_parser(spec, prefix, k, base_steps="openabc"):
     """spec: str (atomistic pdb, x3dna template) or dict(cg=<CG pdb>, template=<superset CG template pdb>)
-    or dict(aa=<atomistic pdb>, template=<superset CG template pdb>)."""
+    or dict(aa=<atomistic pdb>, template=<superset CG template pdb>).
+    base_steps: base-step table (base_steps.py). For a str spec the x3dna template is built with it. A dict spec reads
+    its template from a file, so the dict must say which table built that file: template_base_steps (default
+    "openabc", true for every template made before 2026-11-30); a mismatch raises."""
+    bsteps.check(base_steps)
     if isinstance(spec, str):
         cg_platform.force_template_platform()   # atomistic input goes through fix_pdb: CUDA single, explicit
-        return DNA3SPN2Parser.from_atomistic_pdb(spec, f"{prefix}_dna_{k}.pdb", temp_from_x3dna=True)
+        with bsteps.use(base_steps):
+            return DNA3SPN2Parser.from_atomistic_pdb(spec, f"{prefix}_dna_{k}.pdb", temp_from_x3dna=True)
+    tb = bsteps.check(spec.get("template_base_steps", "openabc"))
+    if tb != base_steps:
+        raise ValueError(f"base_steps={base_steps!r} but template {spec['template']} was built with {tb!r} "
+                         "(set template_base_steps, or build a template with the requested table)")
     if "aa" in spec:
         # No fallback without pdbfixer: coarse-graining the raw pdb equals the CPU-built state, not the CUDA standard.
         import pdbfixer  # noqa: F401  (OpenABC's fix_pdb needs it; ImportError is deliberate)
@@ -123,11 +133,13 @@ def dna_parser(spec, prefix, k):
 
 def build_flex_system(prot_pdbs, dna_specs, pair_coeff, ion_types, box_nm, rigid_group_file=None,
                       native_scales=(1.0, 1.0, 1.0), p_dna_wca=True, pme=(3.5, 0.877483, 128), prefix="cg",
-                      dna_rules="openabc"):
+                      dna_rules="openabc", base_steps="openabc"):
     """box_nm: float (cube) or (a, b, c) orthorhombic. pme grid: int (scaled by edge length) or (nx, ny, nz).
     dna_rules: "openabc" (default) or "lammps" (eim.apply_lammps_dna_rules; no rigid groups in the flex model).
+    base_steps: "openabc" (default) or "authors", the DNA template's base-step table (see dna_parser).
     Returns model, system, info (as explicit_ion_model.build_system, plus native pairs and tail mask)."""
     assert dna_rules in ("openabc", "lammps"), dna_rules
+    bsteps.check(base_steps)
     box = np.array([box_nm] * 3 if np.isscalar(box_nm) else box_nm, float)
     model = SMOG3SPN2Model()
     tail = tail_mask(rigid_group_file)
@@ -151,7 +163,7 @@ def build_flex_system(prot_pdbs, dna_specs, pair_coeff, ion_types, box_nm, rigid
         h.parse_exclusions()                      # 1-2, 1-3, 1-4 (kept dihedrals) and kept native pairs
         model.append_mol(h)                       # offsets a1..a4 of dihedrals and native pairs
     for k, s in enumerate(dna_specs):
-        model.append_mol(dna_parser(s, prefix, k))
+        model.append_mol(dna_parser(s, prefix, k, base_steps))
     model.atoms_to_pdb(f"{prefix}_macro.pdb")
     top = app.PDBFile(f"{prefix}_macro.pdb").getTopology()
     model.create_system(top, box_a=box[0], box_b=box[1], box_c=box[2])
@@ -275,7 +287,7 @@ def build_flex_system(prot_pdbs, dna_specs, pair_coeff, ion_types, box_nm, rigid
     npairs = model.native_pairs if hasattr(model, "native_pairs") else pd.DataFrame()
     info = dict(n_macro=nmac, n=n, ltype=ltype, q=q, excl=excl, n_excl_openabc=n_oabc, n_special=len(sp), atoms=atoms,
                 native_pairs=npairs, tail=tail, n_prot=len(prot_pdbs), box=box, pme_grid=list(grid),
-                dna_rules=dna_rules, n_rule_excl=n_rule_excl)
+                dna_rules=dna_rules, n_rule_excl=n_rule_excl, **bsteps.source(base_steps))
     return model, system, info
 
 

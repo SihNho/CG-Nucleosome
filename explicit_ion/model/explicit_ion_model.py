@@ -19,6 +19,7 @@ import openmm as mm, openmm.app as app, openmm.unit as unit
 from openabc.forcefields import SMOG3SPN2Model
 from openabc.forcefields.parsers import DNA3SPN2Parser, SMOGParser
 import cg_platform
+import base_steps as bsteps
 
 KCAL = 4.184
 QQR2E = 332.06371            # kcal*A/mol
@@ -152,16 +153,18 @@ def apply_lammps_dna_rules(model, system, rigid_groups=(), bp_group=9, cstk_grou
 
 
 def build_system(prot_pdbs, dna_pdb, pair_coeff, ion_types, box_nm, rigid_groups=(), p_dna_wca=True,
-                 pme=(3.5, 0.877483, 128), workdir_prefix="cg", dna_rules="openabc"):
+                 pme=(3.5, 0.877483, 128), workdir_prefix="cg", dna_rules="openabc", base_steps="openabc"):
     """prot_pdbs: list of atomistic histone-octamer pdbs; dna_pdb: atomistic DNA pdb;
     ion_types: sequence of LAMMPS type numbers (35 Na+, 36 Mg2+, 37 Cl-), one per ion, appended after the macromolecule;
     rigid_groups: iterable of index arrays; pairs inside one group are excluded from all nonbonded terms;
     pme: (real-space cutoff nm, alpha 1/nm, grid points per edge);
     dna_rules: "openabc" (default; what every run up to 2026-11-18 used) or "lammps" (base pairing and cross stacking
     follow the authors' pair_3spn2.cpp, see apply_lammps_dna_rules).
+    base_steps: "openabc" (default) or "authors": base-step table for the x3dna DNA template (base_steps.py).
     Needs a visible GPU even when the system is later evaluated on CPU/Reference (port_check, validate_full): the DNA
     template is built on CUDA single, the CUDA template standard (cg_platform.py)."""
     assert dna_rules in ("openabc", "lammps"), dna_rules
+    bsteps.check(base_steps)
     cg_platform.force_template_platform()   # DNA templates: CUDA single, explicit (see cg_platform.py)
     model = SMOG3SPN2Model()
     for k, p in enumerate(prot_pdbs):
@@ -169,7 +172,8 @@ def build_system(prot_pdbs, dna_pdb, pair_coeff, ion_types, box_nm, rigid_groups
         h.parse_mol(get_native_pairs=False)
         model.append_mol(h)
     for k, p in enumerate([dna_pdb] if isinstance(dna_pdb, str) else dna_pdb):   # one duplex per pdb
-        dna = DNA3SPN2Parser.from_atomistic_pdb(p, f"{workdir_prefix}_dna_{k}.pdb", temp_from_x3dna=True)
+        with bsteps.use(base_steps):
+            dna = DNA3SPN2Parser.from_atomistic_pdb(p, f"{workdir_prefix}_dna_{k}.pdb", temp_from_x3dna=True)
         model.append_mol(dna)
     model.atoms_to_pdb(f"{workdir_prefix}_macro.pdb")
     top = app.PDBFile(f"{workdir_prefix}_macro.pdb").getTopology()
@@ -292,7 +296,7 @@ def build_system(prot_pdbs, dna_pdb, pair_coeff, ion_types, box_nm, rigid_groups
     have = set(tuple(sorted(vd.getExclusionParticles(i))) for i in range(vd.getNumExclusions()))
     assert have == excl, (len(have), len(excl))
     info = dict(n_macro=nmac, n=n, ltype=ltype, q=q, excl=excl, n_excl_openabc=n_oabc, n_special=len(sp), atoms=atoms,
-                dna_rules=dna_rules, n_rule_excl=n_rule_excl)
+                dna_rules=dna_rules, n_rule_excl=n_rule_excl, **bsteps.source(base_steps))
     return model, system, info
 
 
