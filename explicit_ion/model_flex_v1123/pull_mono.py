@@ -149,7 +149,8 @@ else:
                    native_by_class=(np.bincount(info["native_pairs"]["cls"].astype(int), minlength=3).tolist()
                                     if len(info["native_pairs"]) else [0, 0, 0]),
                    n_tail_res=int(info["tail"].sum()), E_before_min=e0, E_after_min=e1, L0_nm=L0,
-                   build_s=time.time() - t0, prot=prots), open("setup.json", "w"), indent=1)
+                   build_s=time.time() - t0, prot=prots, **{k: v for k, v in info.items() if k.startswith("base_steps_")}),
+              open("setup.json", "w"), indent=1)
     open("obs.csv", "w").write("time_ps,F_set_pN,F_meas_pN,ext_z_nm,d_ee_nm,n_bound,n_wrapped,first_wrapped,last_wrapped,"
                                "d_D1_T_nm,d_D2_T_nm,epot_kcal\n")
     open("bound.u8", "wb").close(); open("macro.f32", "wb").close()
