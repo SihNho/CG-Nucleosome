@@ -194,6 +194,24 @@ if a.fd_check:
                     tot_bad += 1; print(f"  NON-FINITE force: {cname} particle {i} group {g}", flush=True)
                 key = (cname, g)
                 worst[key] = max(worst.get(key, 0.0), err / scale)
+                if err / scale > 1e-3:
+                    # recheck a large deviation: other step sizes, and the closest particle (FD across a steep
+                    # short-range wall is unreliable, a real force error does not depend on h)
+                    rec = {}
+                    for hh in (1e-4, 1e-6):
+                        f2 = np.zeros(3)
+                        for d in range(3):
+                            for sgn in (1, -1):
+                                y = x.copy(); y[i, d] += sgn * hh; rctx.setPositions(y)
+                                f2[d] -= sgn * rctx.getState(getEnergy=True, groups={g}).getPotentialEnergy().value_in_unit(
+                                    unit.kilojoule_per_mole) / (2 * hh)
+                        rctx.setPositions(x)
+                        rec[hh] = np.abs(F - f2).max() / scale
+                    dv = x - x[i]; dv -= box * np.round(dv / box); dd = np.linalg.norm(dv, axis=1); dd[i] = np.inf
+                    j = int(np.argmin(dd))
+                    print(f"  large FD deviation: {cname} particle {i} group {g}: rel err {err/scale:.2e} (h {h}), "
+                          f"{rec[1e-4]:.2e} (h 1e-4), {rec[1e-6]:.2e} (h 1e-6); |F| {np.abs(F).max():.1f}; "
+                          f"closest particle {j} (type {lt[j]}) at {dd[j]:.3f} nm", flush=True)
     print("max relative error |F - F_fd| / max(1, |F|) by particle class and force group (only > 1e-6 shown):")
     for (c, g), e in sorted(worst.items()):
         if e > 1e-6:
