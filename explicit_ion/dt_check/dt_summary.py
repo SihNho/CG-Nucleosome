@@ -1,9 +1,9 @@
-"""Readout of C (#12): compare runs of one model at several time steps against a reference step (default 5 fs).
+"""Readout of the dt check (#14): compare runs of one model at several time steps against a reference step (5 fs).
 
   python dt_summary.py --runs 10=<dir>,5=<dir>,2.5=<dir> [--nve 10=<dir>,5=<dir>,2.5=<dir>] [--ref 5]
                        [--skip-ns 2] [--blocks 6] [--out summary.json]
 
-Fixed before running (CLUTCH_PLAN v2, C):
+Fixed before running (dt check plan, #14):
   1. start-up: a run that stopped on a non-finite state (blowup.json) counts as a failure at that dt
   2. NVE drift per ns and per degree of freedom (nve.json); "not systematically larger" than at the reference dt.
      The plan fixes no number, so the drift and its ratio to the reference are reported, not gated (PASS/FAIL

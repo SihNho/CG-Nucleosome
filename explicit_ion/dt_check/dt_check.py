@@ -1,4 +1,4 @@
-"""C in #12: does the 10 fs time step change the model? The same mononucleosome at several time steps.
+"""dt check (#14): does the 10 fs time step change the model? The same mononucleosome at several time steps.
 
   python dt_check.py <out> --stage prep|run|nve --model authors|flex [options]
 
@@ -21,7 +21,7 @@ rdf.npy (P-ion pair counts per 1 ns block, Na/Mg/Cl x bins of 0.02 nm to 2 nm) w
 Temperature per class uses full-step velocities (velocity-Verlet type integrator) and degrees of freedom
 3 x (massive particles) - constraints; a rigid body here is 4 massive particles + 6 constraints = 6 degrees of freedom
 (OpenABC createRigidBodies; the rest of the body are massless virtual sites).
---thermostat langevin (C2L): LangevinMiddleIntegrator at --friction 1/ps instead of Nose-Hoover, as in every flex pull
+--thermostat langevin: LangevinMiddleIntegrator at --friction 1/ps instead of Nose-Hoover, as in every flex pull
 so far (pull_mono). Per-class T then uses the velocities OpenMM reports for that integrator (a small O(dt^2) offset).
 NVE: velocity Verlet written as a CustomIntegrator (NoseHooverIntegrator without thermostats segfaults here on CUDA).
 """
