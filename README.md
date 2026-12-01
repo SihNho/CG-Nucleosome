@@ -41,3 +41,5 @@ Paths: every script reads `CG_ROOT` (the image sets `/work/repo`; default `~/md_
   x3dna-dssr/x3dna-v2.4@43eafa8. Get and build it once per host with `scripts/build_x3dna.sh`, which runs
   `git submodule update --init ext/x3dna-v2.4` and compiles inside the cgnuc-env image (its conda env has gcc/make/ruby).
   `scripts/cgrun.sh` then mounts it at `/opt/x3dna` when no `X3DNA_HOST` or host `/opt/x3dna` is present.
+  On a Windows checkout with `core.autocrlf=true`, first run `git -C ext/x3dna-v2.4 config core.autocrlf false` and
+  `git -C ext/x3dna-v2.4 rm -rq --cached . && git -C ext/x3dna-v2.4 reset -q --hard`: CRLF line endings break its Ruby scripts (x3dna_utils exits 127).
