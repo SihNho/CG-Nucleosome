@@ -1,4 +1,5 @@
-"""Index sets and per-frame observables for a flexible mononucleosome (one octamer + one duplex, optional ions)."""
+"""Index sets and per-frame observables for a flexible mononucleosome (one octamer + one duplex, optional ions),
+and for a flexible array (ArrayIndex: N octamers + one duplex)."""
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -71,6 +72,70 @@ class NuclIndex:
             k[(dc <= cutoff) & ~near_dna] = 2                 # core histone
             out[nm] = np.bincount(k, minlength=4) / len(idx)
         return out
+
+
+class ArrayIndex:
+    """N octamers (974 CA each, in array order) then one duplex (pull_mono --k-last: array runs with the flex core).
+    The 974-long tail mask is applied to each octamer, so core / subunits / tails are per octamer. Nucleosome j owns
+    the template window [win0[j], win0[j] + core_bp) of the duplex, dyad at win0[j] + core_bp // 2. A bp counts as
+    bound to octamer j when any of its sites is within cutoff of a core CA of octamer j (same rule as NuclIndex)."""
+    NPH = 974
+
+    def __init__(self, atoms, tail, n_oct, nrl, flank, core_bp=147, n_end_bp=2):
+        a = atoms.reset_index(drop=True)
+        npro = int((a["name"] == "CA").sum()); assert npro == self.NPH * n_oct, (npro, n_oct)
+        tail = np.asarray(tail[:self.NPH], bool)
+        self.n_oct = n_oct
+        self.prot = np.arange(npro)
+        oc = self.prot // self.NPH
+        full_tail = np.tile(tail, n_oct)
+        self.core = self.prot[~full_tail]
+        ch = a.loc[:npro - 1, "chainID"].to_numpy()
+        self.oct_core = [self.core[oc[self.core] == j] for j in range(n_oct)]
+        self.oct_sub = [{s: c[np.isin(ch[c], list(L))] for s, L in (("T", "ABEF"), ("D1", "CD"), ("D2", "GH"))}
+                        for c in self.oct_core]
+        self.oct_tails = []
+        for j in range(n_oct):
+            names, d = iter(TAIL_NAMES), {}
+            for c in "ABCDEFGH":
+                idx = self.prot[(oc == j) & (ch == c) & full_tail]
+                for s in np.split(idx, np.where(np.diff(idx) > 1)[0] + 1):
+                    if len(s):
+                        d[next(names)] = s
+            self.oct_tails.append(d)
+        dna = a.index[a["name"] != "CA"].to_numpy()
+        dch = a.loc[dna, "chainID"].to_numpy()
+        c1, c2 = list(dict.fromkeys(dch))
+        rs = a.loc[dna, "resSeq"].to_numpy()
+        self.s1 = [dna[(dch == c1) & (rs == r)] for r in dict.fromkeys(rs[dch == c1])]
+        self.s2 = [dna[(dch == c2) & (rs == r)] for r in dict.fromkeys(rs[dch == c2])]
+        self.nbp = len(self.s1); assert len(self.s2) == self.nbp
+        self.bp_sites = [np.concatenate([self.s1[i], self.s2[self.nbp - 1 - i]]) for i in range(self.nbp)]
+        self.site_bp = np.full(len(a), -1)
+        for i, s in enumerate(self.bp_sites):
+            self.site_bp[s] = i
+        self.dna = dna
+        self.end1 = np.concatenate(self.bp_sites[:n_end_bp])
+        self.end2 = np.concatenate(self.bp_sites[-n_end_bp:])
+        self.win0 = [flank + j * nrl for j in range(n_oct)]
+        self.dyad_bp = [w + core_bp // 2 for w in self.win0]
+        assert self.win0[-1] + core_bp + flank == self.nbp, (self.win0, self.nbp)
+
+    def bound_each(self, x, cutoff=1.0):
+        """(n_oct, nbp) bool: bp with a site within cutoff (nm) of a core CA of octamer j."""
+        out = np.zeros((self.n_oct, self.nbp), bool)
+        for j, c in enumerate(self.oct_core):
+            d, _ = cKDTree(x[c]).query(x[self.dna], distance_upper_bound=cutoff)
+            out[j, np.unique(self.site_bp[self.dna[d <= cutoff]])] = True
+        return out
+
+    def dimer_distances(self, x, j):
+        s = self.oct_sub[j]; cT = x[s["T"]].mean(0)
+        return np.linalg.norm(x[s["D1"]].mean(0) - cT), np.linalg.norm(x[s["D2"]].mean(0) - cT)
+
+    def centres(self, x):
+        """(n_oct, 3) core CA centroids."""
+        return np.array([x[c].mean(0) for c in self.oct_core])
 
 
 def fill_gaps(bound, maxgap=8):

@@ -2,8 +2,10 @@
 
 mono_from_array(): cut one nucleosome (histones + its 147 bp + flanking linker DNA) out of an atomistic array model
   written by ../model/build_array.py (dna.pdb chains I/J, prot_<k>.pdb), so no new DNA building is needed.
+array_from_array(): the same for a run of consecutive nucleosomes k0..k1 (one duplex, one prot pdb per octamer).
 bare_dna_cg(): straight bare B-DNA in CG form, taken from an x3dna-built CG template (cg_dna_template.pdb).
 """
+import os
 import numpy as np, pandas as pd
 from openabc.utils.helper_functions import parse_pdb, write_pdb
 
@@ -18,10 +20,19 @@ def _residues(lines, chain):
 
 def mono_from_array(array_dir, k, flank, nrl, out_dna, core=147):
     """Nucleosome k (0-based) of an array with repeat nrl; keep `flank` linker bp on each side (<= nrl - core)."""
+    prots, nbp = array_from_array(array_dir, k, k, flank, nrl, out_dna, core)
+    return prots[0], nbp
+
+
+def array_from_array(array_dir, k0, k1, flank, nrl, out_dna, core=147):
+    """Nucleosomes k0..k1 (0-based, inclusive) of an array with repeat nrl, as one duplex: from `flank` bp before
+    nucleosome k0 to `flank` bp after nucleosome k1. Returns ([prot_<k>.pdb for k0..k1], n_bp). Nucleosome k0 + j
+    covers duplex bp [flank + j*nrl, flank + j*nrl + core). k0 == k1 writes the same file as before (mononucleosome)."""
+    assert k1 >= k0, (k0, k1)
     lines = open(f"{array_dir}/dna.pdb").read().splitlines()
     I, J = _residues(lines, "I"), _residues(lines, "J")
     n = len(I)
-    a, b = k * nrl - flank, k * nrl + core + flank          # strand-I residue range [a, b)
+    a, b = k0 * nrl - flank, k1 * nrl + core + flank        # strand-I residue range [a, b)
     assert a >= 0 and b <= n, (a, b, n)
     sI = I[a:b]; sJ = J[n - b:n - a]                        # J runs antiparallel
     serial = 0
@@ -36,7 +47,10 @@ def mono_from_array(array_dir, k, flank, nrl, out_dna, core=147):
                     f.write(f"{l[:6]}{serial % 100000:5d}{l[11:21]}{ch}{i + 1:4d}{l[26:]}\n")
             f.write("TER\n")
         f.write("END\n")
-    return f"{array_dir}/prot_{k}.pdb", b - a
+    prots = [f"{array_dir}/prot_{k}.pdb" for k in range(k0, k1 + 1)]
+    for p in prots:
+        assert os.path.exists(p), f"missing {p}"
+    return prots, b - a
 
 
 def bare_dna_cg(template_pdb, nbp, out_cg, start=0):
