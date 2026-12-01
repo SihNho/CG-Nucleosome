@@ -4,6 +4,8 @@
   SessionStart  prints a reminder, which the session reads as context.
   PreToolUse    (Bash) blocks `gh issue|pr ...` and `git commit` when the text contains a label that is no longer used.
   Stop          checks the session's last message; on a hit the session is told to rewrite it once.
+With `--only "name1,name2"` the hook acts only when the session folder contains one of the names (for a user-level
+install that must not touch other projects).
 A block is exit code 2 with the reason on stderr. Any error inside this hook lets the action through (exit 0).
 """
 import json, os, re, sys
@@ -41,6 +43,11 @@ def main():
     from term_lint import check
     d = json.load(sys.stdin)
     event = d.get("hook_event_name", "")
+    if "--only" in sys.argv:        # user-level install: act only in sessions whose folder matches
+        keys = [k.strip().lower() for k in sys.argv[sys.argv.index("--only") + 1].split(",") if k.strip()]
+        cwd = (d.get("cwd") or os.getcwd()).replace("\\", "/").lower()
+        if not any(k in cwd for k in keys):
+            return 0
     if event == "SessionStart":
         print("Terms rule (CG-Nucleosome docs/TERMS.md): use only the terms registered there; write anything else in plain "
               "words; add a new term to that file before using it. Posts, commits and the final message are checked.")
