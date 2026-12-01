@@ -2,7 +2,8 @@
 # Run a command inside the pinned environment image on ONE chosen GPU (Linux / WSL2 hosts).
 #   scripts/cgrun.sh --gpu 0 --data /path/to/data --out /path/to/out -- python model_flex/pull_mono.py ...
 # The repo (this checkout) is mounted at /work/repo, data at /work/data (read-only), outputs at /work/out.
-# x3dna is mounted read-only from $X3DNA_HOST (default /opt/x3dna) when that folder exists.
+# x3dna is mounted read-only at /opt/x3dna from the first of: $X3DNA_HOST (if set), /opt/x3dna (if it exists),
+# the repo submodule ext/x3dna-v2.4 (if built: bin/rebuild exists; build with scripts/build_x3dna.sh).
 # Refuses to run with uncommitted changes unless --dirty is given, so every result maps to a commit.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -38,5 +39,9 @@ if grep -qi microsoft /proc/version 2>/dev/null; then
   ARGS+=(-e CUDA_DEVICE_ORDER=PCI_BUS_ID -e CUDA_VISIBLE_DEVICES="$GPU")
 fi
 [[ -n $DATA ]] && ARGS+=(-v "$DATA:/work/data:ro")
-X3=${X3DNA_HOST:-/opt/x3dna}; [[ -d $X3 ]] && ARGS+=(-v "$X3:/opt/x3dna:ro")
+if [[ -n ${X3DNA_HOST:-} ]]; then X3=$X3DNA_HOST
+elif [[ -d /opt/x3dna ]]; then X3=/opt/x3dna
+elif [[ -x $REPO/ext/x3dna-v2.4/bin/rebuild ]]; then X3=$REPO/ext/x3dna-v2.4
+else X3=""; fi
+[[ -n $X3 && -d $X3 ]] && ARGS+=(-v "$X3:/opt/x3dna:ro") && ARGS+=(-e CG_X3DNA_SRC="$X3")
 exec docker run "${ARGS[@]}" "$TAG" "$@"

@@ -37,4 +37,7 @@ Paths: every script reads `CG_ROOT` (the image sets `/work/repo`; default `~/md_
 
 - `explicit_ion/lmp_ref/`, `ref/Explicit_Ion_Chromatin/`: from ZhangGroup-MITChemistry/Explicit_Ion_Chromatin @ c38af2f.
 - `explicit_ion/analysis/third_party/HullRad.py`: HullRad (Fleming & Fleming).
-- x3dna (3DNA v2.4) is never stored here; mount it per host at `/opt/x3dna`.
+- x3dna (3DNA v2.4, BSD 3-Clause, licence kept in the submodule): git submodule `ext/x3dna-v2.4`, pinned at
+  x3dna-dssr/x3dna-v2.4@43eafa8. Get and build it once per host with `scripts/build_x3dna.sh`, which runs
+  `git submodule update --init ext/x3dna-v2.4` and compiles inside the cgnuc-env image (its conda env has gcc/make/ruby).
+  `scripts/cgrun.sh` then mounts it at `/opt/x3dna` when no `X3DNA_HOST` or host `/opt/x3dna` is present.

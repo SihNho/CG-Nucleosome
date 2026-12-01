@@ -1,0 +1,4 @@
+[submodule "ext/x3dna-v2.4"]
+	path = ext/x3dna-v2.4
+	url = https://github.com/x3dna-dssr/x3dna-v2.4.git
+	ignore = untracked

@@ -1,7 +1,7 @@
 # Run a command inside the pinned environment image on ONE chosen GPU (Windows + Docker Desktop/WSL2).
 #   scripts\cgrun.ps1 -Gpu 0 -Out C:\Users\me\cg_out [-Data D:\cg_data] [-Dirty] -- python model_flex/pull_mono.py ...
 # Same mounts and rules as cgrun.sh: repo at /work/repo, data read-only at /work/data, outputs at /work/out,
-# x3dna read-only from $env:X3DNA_HOST if set. Refuses uncommitted changes unless -Dirty.
+# x3dna read-only at /opt/x3dna from $env:X3DNA_HOST if set, else the built submodule ext/x3dna-v2.4. Refuses uncommitted changes unless -Dirty.
 param(
   [Parameter(Mandatory = $true)][string]$Gpu,
   [Parameter(Mandatory = $true)][string]$Out,
@@ -25,7 +25,10 @@ $a = @("run", "--rm", "--gpus", "device=$Gpu",
 # CUDA_VISIBLE_DEVICES (PCI bus order = nvidia-smi index). The chosen GPU is device 0 inside: pass --device 0.
 $a += @("-e", "CUDA_DEVICE_ORDER=PCI_BUS_ID", "-e", "CUDA_VISIBLE_DEVICES=$Gpu")
 if ($Data) { $a += @("-v", "${Data}:/work/data:ro") }
-if ($env:X3DNA_HOST -and (Test-Path $env:X3DNA_HOST)) { $a += @("-v", "$($env:X3DNA_HOST):/opt/x3dna:ro") }
+$X3 = ""
+if ($env:X3DNA_HOST) { $X3 = $env:X3DNA_HOST }
+elseif (Test-Path "$Repo\ext\x3dna-v2.4\bin\rebuild") { $X3 = "$Repo\ext\x3dna-v2.4" }   # submodule, built by scripts/build_x3dna.sh
+if ($X3 -and (Test-Path $X3)) { $a += @("-v", "${X3}:/opt/x3dna:ro", "-e", "CG_X3DNA_SRC=$X3") }
 $a += @($Tag) + $Cmd   # the image entrypoint activates the base env
 & docker @a
 exit $LASTEXITCODE

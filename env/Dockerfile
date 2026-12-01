@@ -9,8 +9,10 @@
 # Host requirements: NVIDIA driver supporting CUDA 13.5 or newer (nvidia-smi "CUDA Version" >= 13.5),
 # Docker with the NVIDIA container runtime. Pin GPUs per run (--gpus device=N); never "all" on shared PCs.
 #
-# x3dna (3DNA v2.4) is NOT included: its licence is registration-based and forbids redistribution.
-# Each host mounts its own copy read-only at /opt/x3dna (env X3DNA). Only template builds need it
+# x3dna (3DNA v2.4) is NOT baked into this image. It is BSD 3-Clause (x3dna-dssr/x3dna-v2.4@43eafa8) and lives in
+# the repo as the submodule ext/x3dna-v2.4; scripts/build_x3dna.sh builds it with this image's compilers and
+# scripts/cgrun.sh mounts it read-only at /opt/x3dna (env X3DNA). A layer that bakes it in can be added for new hosts
+# later. Only template builds need it
 # (OpenABC temp_from_x3dna, stiff_tpl.py); model_flex runs with a CG template do not.
 FROM mambaorg/micromamba:2.3.3-debian12-slim
 

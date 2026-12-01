@@ -15,8 +15,9 @@ runs/
 flex_runs*/
 *.log.gz
 
-# Third-party tools mounted per host (licence forbids redistribution)
+# Stray local copies of third-party tools. x3dna itself is the pinned submodule ext/x3dna-v2.4 (BSD 3-Clause).
 x3dna*/
+!ext/x3dna-v2.4/
 /opt/
 
 # Python / editors / OS
