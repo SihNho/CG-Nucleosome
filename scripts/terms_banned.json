@@ -1,0 +1,23 @@
+[
+ {"pattern": "\\bM[12]\\b", "use": "authors' model / flex core"},
+ {"pattern": "주 모델", "use": "authors' model"},
+ {"pattern": "(?i)\\brigid model\\b", "use": "authors' model"},
+ {"pattern": "(?i)\\bflex model\\b", "use": "flex core"},
+ {"pattern": "단계 ?[0-7]\\b", "use": "Stage 0 to Stage 5, or step 1-0 / 1a / 1b / 1c"},
+ {"pattern": "\\b2[ab]\\b", "use": "pair PMF (step 1b) / 12-mer (step 1c)"},
+ {"pattern": "(?i)\\bstage[- ]2 (pair|window|PMF)", "use": "pair PMF (step 1b)"},
+ {"pattern": "(?i)\\bcandidate [BC]\\b", "use": "flex core"},
+ {"pattern": "\\bTrack [12]\\b", "use": "say which runs: authors' model 12-mer (step 1c) or flex core arrays (Stage 3)"},
+ {"pattern": "\\bB1\\b", "use": "plain words: stepwise force on the authors' model 12-mer"},
+ {"pattern": "\\bS/R/Q\\b", "use": "plain words: symmetric pull, reverse pull, flipped 601 sequence"},
+ {"pattern": "\\bP[12]\\b(?!')", "use": "plain words: e.g. flex core mononucleosome at 150 pN for 10 ns"},
+ {"pattern": "\\bG[123]\\b", "use": "DNA stiffness check (1a) / 12-mer force-extension (1c) / single-nucleosome pulling (Stage 2)"},
+ {"pattern": "\\bA(1-Mg|1|2)\\b", "use": "12-mer clutch run / its fully rigid 147 bp control"},
+ {"pattern": "\\bF-(lo|hi)\\b", "use": "plain words: the low-force (4 pN) part / the high-force part"},
+ {"pattern": "\\bC(1a|2af10|2aL|2a|2f10|2L|1|2|3)\\b(?!')", "use": "dt check set in plain words: authors' model 0 pN; flex core 0 pN; flex core 10 pN; flex core 0 pN Langevin; 12-mer"},
+ {"pattern": "\\((가|나)\\)", "use": "the folder name: n12_l20_Na150Mg2_box75/run1 or n12_l20_Na150Mg2_box60_from149ns/run1"},
+ {"pattern": "(?i)\\bprovisional sets? [1-6]\\b|PROVISIONAL_RESULTS\\.md sets? [1-6]", "use": "name the result (e.g. the earlier pair PMF) instead of its set number"},
+ {"pattern": "OpenABC 규칙|저자 규칙", "use": "rules openabc / rules lammps"},
+ {"pattern": "(?i)\\blong_S40\\b(?!\\.sh)", "use": "plain words: flex core mononucleosome, symmetric 40 pN, 500 ns (script long_S40.sh)"},
+ {"pattern": "검증 줄|가이드 줄", "use": "validation lane / guide lane"}
+]
