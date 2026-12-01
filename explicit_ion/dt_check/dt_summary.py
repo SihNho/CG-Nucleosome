@@ -12,6 +12,14 @@ Fixed before running (CLUTCH_PLAN v2, C):
      only)
   4. equilibrium observables, block means +- SEM after --skip-ns: within 2 SEM (combined) of the reference
      (wrapped bp, bound bp, D-T distances, z extension, P-ion RDF first peak position and height per ion)
+Added after review (office, 2026-12-01), reported, not gated:
+  - per-class temperature vs time: means over --t-block-ns blocks of the whole run, to see whether it relaxes
+  - per class, which pattern a temperature offset from 300 K follows (after --skip-ns):
+      "scales with dt"  T(largest dt) and T(smallest dt) differ by > 2 combined SEM and the dts are in order
+                        -> integrator effect
+      "same at every dt" offset > 1% at every dt and no such difference -> thermostat / equilibration (e.g. a cold
+                        macromolecule under a global thermostat)
+      "none"            within 1% of 300 K at every dt;  "unclear" otherwise
 """
 import os, sys, json, argparse
 import numpy as np
@@ -20,6 +28,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--runs", required=True); ap.add_argument("--nve", default="")
 ap.add_argument("--ref", default="5"); ap.add_argument("--skip-ns", type=float, default=2.0)
 ap.add_argument("--blocks", type=int, default=6); ap.add_argument("--out", default="summary.json")
+ap.add_argument("--t-block-ns", type=float, default=2.0, help="block length for temperature vs time")
+ap.add_argument("--T0", type=float, default=300.0)
 a = ap.parse_args()
 parse = lambda s: dict(kv.split("=", 1) for kv in s.split(",") if kv)
 runs, nves = parse(a.runs), parse(a.nve)
@@ -41,6 +51,10 @@ def read(d):
     X = np.loadtxt(f"{d}/obs.csv", delimiter=",", skiprows=1, ndmin=2)
     keep = X[:, 0] > a.skip_ns * 1000
     r["t_end_ns"] = float(X[-1, 0] / 1000) if len(X) else 0.0
+    tb = np.floor(X[:, 0] / 1000 / a.t_block_ns - 1e-9).astype(int)
+    r["T_vs_time"] = {c: [float(X[tb == b, hdr.index(c)].mean()) for b in np.unique(tb)]
+                      for c in hdr if c.startswith("T_")}
+    r["T_block_ns"] = a.t_block_ns
     if keep.sum() < 2 * a.blocks:
         r["note"] = "too short after skip"; return r
     obs = {}
@@ -102,7 +116,29 @@ for dt, r in res.items():
     v["pass"] = not v["failures"]
     verdict[dt] = v
 
-json.dump(dict(ref=a.ref, skip_ns=a.skip_ns, blocks=a.blocks, runs=res, verdict=verdict), open(a.out, "w"), indent=1)
+pattern = {}
+dts_num = sorted((dt for dt in res if "T_all_K" in res[dt].get("obs", {})), key=float)
+for c in sorted(set().union(*[[k for k in r.get("obs", {}) if k.startswith("T_")] for r in res.values()])):
+    have = [dt for dt in dts_num if c in res[dt]["obs"]]
+    if len(have) < 2:
+        continue
+    m = np.array([res[dt]["obs"][c][0] for dt in have]); s = np.array([res[dt]["obs"][c][1] for dt in have])
+    lo, hi = 0, len(have) - 1                                  # smallest and largest dt
+    differ = abs(m[hi] - m[lo]) > 2 * np.hypot(s[hi], s[lo])
+    ordered = np.all(np.diff(m) >= 0) or np.all(np.diff(m) <= 0)
+    off = np.abs(m - a.T0) > 0.01 * a.T0
+    if differ and ordered:
+        p = "scales with dt (integrator)"
+    elif off.all() and not differ:
+        p = "same at every dt (thermostat / equilibration)"
+    elif not off.any():
+        p = "none (within 1% of T0 at every dt)"
+    else:
+        p = "unclear"
+    pattern[c] = dict(dt_fs=have, mean_K=m.tolist(), sem_K=s.tolist(), pattern=p)
+
+json.dump(dict(ref=a.ref, skip_ns=a.skip_ns, blocks=a.blocks, runs=res, verdict=verdict, T_pattern=pattern),
+          open(a.out, "w"), indent=1)
 keys = sorted(set().union(*[r.get("obs", {}).keys() for r in res.values()]))
 dts = sorted(res, key=float, reverse=True)
 print(f"{'observable':28s}" + "".join(f"{dt + ' fs':>22s}" for dt in dts))
@@ -117,4 +153,12 @@ for dt, v in verdict.items():
     print(f"{dt} fs vs {a.ref} fs (start-up, temperatures, observables): {'PASS' if v['pass'] else 'FAIL'}" + "".join(f"\n   {f}" for f in v["failures"])
           + (f"\n   NVE |drift| ratio to {a.ref} fs: {v['nve_drift_ratio_vs_ref']:.2f} (reported, not gated)"
              if v.get("nve_drift_ratio_vs_ref") else ""))
+print(f"\nper-class temperature vs time (K, {a.t_block_ns:g} ns blocks over the whole run):")
+for dt in dts:
+    for c, v in res[dt].get("T_vs_time", {}).items():
+        print(f"  {dt:>4s} fs {c:10s} " + " ".join(f"{x:6.1f}" for x in v))
+print("\ntemperature pattern across dt (after skip):")
+for c, p in pattern.items():
+    print(f"  {c:10s} " + "  ".join(f"{d} fs {mm:.1f}+-{ss:.1f}" for d, mm, ss in zip(p['dt_fs'], p['mean_K'], p['sem_K']))
+          + f"  -> {p['pattern']}")
 print("written", os.path.abspath(a.out))

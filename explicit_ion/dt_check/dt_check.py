@@ -8,7 +8,7 @@
         --seed, no ramp and no hold unless --dt-ramp is given. Optional symmetric pull --force F (pN): -F on the
         first 2 bp, +F on the last 2 bp along z (as pull_mono --ka 0 --kxy 0). Stops with exit code 4 on a
         non-finite state (start-up failure, readout 1). Writes final.xml (positions and velocities) at the end.
-  nve   no thermostat (OpenMM NoseHooverIntegrator without thermostats = velocity Verlet with constraints) at --dt
+  nve   no thermostat (velocity Verlet with constraints, see below) at --dt
         from <--from>/final.xml for --ns; total-energy drift per ns and per degree of freedom (readout 2).
 
 Models (the force field is the published one in both; nothing here changes a term):
@@ -19,7 +19,11 @@ Outputs: obs.csv every --obs-ps (time, energies, temperature per class, wrapped 
 rdf.npy (P-ion pair counts per 1 ns block, Na/Mg/Cl x bins of 0.02 nm to 2 nm) with rdf_frames.npy, macro.f32 every
 --frame-ps, state.chk / progress.json (resumable), setup.json, final.xml; nve: nve.csv, nve.json.
 Temperature per class uses full-step velocities (velocity-Verlet type integrator) and degrees of freedom
-3 x (massive particles) - constraints; a rigid body is 3 massive particles + 3 constraints (OpenABC createRigidBodies).
+3 x (massive particles) - constraints; a rigid body here is 4 massive particles + 6 constraints = 6 degrees of freedom
+(OpenABC createRigidBodies; the rest of the body are massless virtual sites).
+--thermostat langevin (C2L): LangevinMiddleIntegrator at --friction 1/ps instead of Nose-Hoover, as in every flex pull
+so far (pull_mono). Per-class T then uses the velocities OpenMM reports for that integrator (a small O(dt^2) offset).
+NVE: velocity Verlet written as a CustomIntegrator (NoseHooverIntegrator without thermostats segfaults here on CUDA).
 """
 import os, sys, json, time, argparse, hashlib, math
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +62,8 @@ ap.add_argument("--dt", type=float, default=10.0, help="fs")
 ap.add_argument("--ns", type=float, default=20.0)
 ap.add_argument("--force", type=float, default=0.0, help="symmetric pull (pN), run stage")
 ap.add_argument("--nh-coll", type=float, default=1.0, help="Nose-Hoover collision frequency (1/ps)")
+ap.add_argument("--thermostat", default="nh", choices=("nh", "langevin"), help="run stage")
+ap.add_argument("--friction", type=float, default=0.1, help="Langevin friction (1/ps), --thermostat langevin")
 ap.add_argument("--dt-ramp", default="", help='optional start-up "fs:steps,fs:steps" (as run_array2 DT_RAMP)')
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--platform", default="CUDA"); ap.add_argument("--device", default="0")
@@ -230,7 +236,10 @@ pull.addGroup([int(i) for i in idx.end1]); pull.addGroup([int(i) for i in idx.en
 pull.setUsesPeriodicBoundaryConditions(False); pull.setForceGroup(20); system.addForce(pull)
 CL, DOF, CMM = classes(system, info, rigid)
 
-if a.stage == "run":
+if a.stage == "run" and a.thermostat == "langevin":
+    integ = mm.LangevinMiddleIntegrator(300 * unit.kelvin, a.friction / unit.picosecond, a.dt * unit.femtosecond)
+    integ.setRandomNumberSeed(a.seed)
+elif a.stage == "run":
     integ = mm.NoseHooverIntegrator(300 * unit.kelvin, a.nh_coll / unit.picosecond, a.dt * unit.femtosecond)
 else:
     # NVE: velocity Verlet with RATTLE-type constraint corrections (OpenMM CustomIntegrator documentation pattern).
@@ -344,7 +353,8 @@ else:
         ramp.append([float(dfs), int(nst)])
     integ.setStepSize(a.dt * unit.femtosecond)
     json.dump(dict(common, start_dir=start_dir, start_sha=sha(os.path.join(start_dir, "start.npz")),
-                   integrator="NoseHooverIntegrator (chain)", nh_coll_per_ps=a.nh_coll, ramp=ramp,
+                   integrator=("LangevinMiddleIntegrator" if a.thermostat == "langevin" else "NoseHooverIntegrator (chain)"),
+                   nh_coll_per_ps=a.nh_coll, ramp=ramp,
                    constraint_tol=integ.getConstraintTolerance(), dof_all=DOF, cm_remover=CMM,
                    dof_by_class={c: d["dof"] for c, d in CL.items()},
                    n_by_class={c: int(len(d["idx"])) for c, d in CL.items()}, build_s=time.time() - t0),
