@@ -41,7 +41,7 @@ def last_message(path):
 
 def main():
     from term_lint import check
-    d = json.load(sys.stdin)
+    d = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))   # tolerate a UTF-8 BOM (Windows PowerShell pipes)
     event = d.get("hook_event_name", "")
     if "--only" in sys.argv:        # user-level install: act only in sessions whose folder matches
         keys = [k.strip().lower() for k in sys.argv[sys.argv.index("--only") + 1].split(",") if k.strip()]

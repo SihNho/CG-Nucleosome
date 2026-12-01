@@ -76,3 +76,5 @@ Earlier 12-mer array runs are named by their folders under `explicit_ion/array/`
 In user-level settings, add `--only "<folder name>,<folder name>"` to each command so that the hook acts only in sessions whose folder contains one of the names.
 
 Each session installs it only after the user approves it in that session.
+
+Commits made outside Claude Code's own shell tool (for example inside a script) are covered by the git hook `scripts/git-hooks/commit-msg`. Enable it once per checkout with `git config core.hooksPath scripts/git-hooks`.
