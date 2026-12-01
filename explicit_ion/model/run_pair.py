@@ -1,4 +1,4 @@
-"""Stage 2: two nucleosomes (147 bp each, no linker) with explicit ions; one umbrella window on the centre distance.
+"""Pair PMF: two nucleosomes (147 bp each, no linker) with explicit ions; one umbrella window on the centre distance.
 
   python run_pair.py <outdir> <r0 A> <n Na> <n Mg> <n Cl> <box nm> <total steps> <device> [k kcal/mol/A^2]
 

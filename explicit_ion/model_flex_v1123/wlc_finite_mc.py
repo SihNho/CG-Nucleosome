@@ -1,4 +1,4 @@
-"""Finite-length discrete WLC reference curve for the bare-DNA clamps (G1).
+"""Finite-length discrete WLC reference curve for the bare-DNA clamps (DNA stiffness).
 
   python wlc_finite_mc.py [--L 67.66] [--lp 40 50 60 80] [--forces 0.5 1 2 5 10] [--out wlc_finite.json]
 

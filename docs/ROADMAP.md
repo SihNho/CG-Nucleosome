@@ -10,7 +10,7 @@ Principles:
 
 ## Run standard
 - DNA: 3SPN.2C with `--dna-rules lammps` and `--base-steps authors`. The template is built by x3dna from the authors' base-step table.
-- Reference model: the authors' rigid model (`group_rigid_innerlayer.txt`: core plus inner 73 bp rigid).
+- Reference model: the authors' model (`group_rigid_innerlayer.txt`: core plus inner 73 bp rigid).
 - Container via `scripts/cgrun.sh` at a recorded commit. Model, rules, table, template sha, commit and image are recorded in setup.json / manifest.json.
 - Salt (`--na`, `--mg`) is a study variable. Every run states it. Two runs are compared only at the same salt.
 - Thermostat and timestep: decided in stage 1-0 (#14). Until then every run states them.
@@ -29,33 +29,33 @@ Principles:
 | 1a | #8, #9 | DNA stiffness | bare DNA | the stiffness of the authors' own model | not started |
 | 1b | #10 | Dinucleosome stacking (pair PMF) | rigid, two nucleosomes | paper Fig. 5 (~9 kT) | not started |
 | 1c | #12 | Liu 12-mer: 0 pN stacking, 4 pN clutch, F-x | rigid 12-mer, NRL 167 | Liu, Lin & Zhang NAR 2022 (doi 10.1093/nar/gkac725) | not started |
-| 2 | #3 | Does the nucleosome unwrap with the flex core? | flex mononucleosome | single-nucleosome pulling (G3) | waits on 1 |
+| 2 | #3 | Does the nucleosome unwrap with the flex core? | flex mononucleosome | single-nucleosome pulling | waits on 1 |
 | 3 | #4 | Arrays: stacking, clutch and unwrapping | rigid and flex arrays, same conditions | the rigid array is the baseline | waits on 2 |
 | 4 | #5 | Linker length, tail deletion, tail acetylation | stage-3 model | trends vs MT (ΔG1, rupture), read as predictions | waits on 3 |
 | 5 | #6 | Selected scenes in all-atom | back-mapped from CG | short all-atom runs of scenes chosen in 4 | optional |
 
 ### Stage 0: environment (done)
 - Docker image built from the MD PC nucmd lock. `scripts/cgrun.sh` pins one GPU and records commit and image.
-- Gates (`explicit_ion/gates/run_gates.py`): a build fingerprint, b parameter audit, c x3dna templates, d CUDA stage-2 window (E_before_min gated; E_after_min reported only).
+- Gates (`explicit_ion/gates/run_gates.py`): a build fingerprint, b parameter audit, c x3dna templates, d CUDA energy of one pair-PMF window (E_before_min gated; E_after_min reported only).
 - DNA templates follow the CUDA template standard (`explicit_ion/model/cg_platform.py`, `docs/SEED_NOTES.md`).
 - The gates check that the environment is identical. Gate d still uses a build made with the OpenABC table; whether to add a reference built with the authors' table is open.
 - Work is **split across PCs**, not repeated on each one. The MD PC 3080 and the home 3080 Ti take long GPU runs. The office 2070S takes short or interruptible work (rebuild checks, port_check, analysis, review).
 
 ### Stage 1: reproduce the authors' model
-- 1-0 (#14). The earlier port check compared forces, NVE trajectories and structure statistics, not the run settings. Audit the authors' LAMMPS input line by line against our OpenMM setup, check per-group temperature and the timestep (dt check C1a), and decide the thermostat for all batches.
-- 1a (#8, #9). Rerun G1 F-x (600 bp, 7 forces, `explicit_ion/g1_fx/`) from scratch via cgrun. The reference is the stiffness the authors' model gives, not MT. If the paper does not report it, run the same DNA with the authors' LAMMPS code.
+- 1-0 (#14). The earlier port check compared forces, NVE trajectories and structure statistics, not the run settings. Audit the authors' LAMMPS input line by line against our OpenMM setup, check per-group temperature and the timestep (dt check, authors' model at 0 pN), and decide the thermostat for all batches.
+- 1a (#8, #9). Rerun the DNA stiffness check F-x (600 bp, 7 forces, `explicit_ion/g1_fx/`) from scratch via cgrun. The reference is the stiffness the authors' model gives, not MT. If the paper does not report it, run the same DNA with the authors' LAMMPS code.
 - 1b (#10). Pair PMF (2D umbrella r × θ) against the paper's Fig. 5. The earlier run was not converged (~2 kT) and used the OpenABC table. Scope and window length are still to be decided.
-- 1c (#12). Rigid 12-mer, NRL 167: 0 pN stacking, 4 pN clutch (A1, and the fully rigid 147 bp control A2 of Liu Fig. S15), and F-x against Liu Fig. 1B (`explicit_ion/g2_fx/PLAN.md`). This is the baseline for stage 3.
+- 1c (#12). Rigid 12-mer, NRL 167: 0 pN stacking, 4 pN clutch (the 12-mer clutch run, and its fully rigid 147 bp control of Liu Fig. S15), and F-x against Liu Fig. 1B (`explicit_ion/g2_fx/PLAN.md`). This is the baseline for stage 3.
 
 ### Stage 2: flex core, single nucleosome
 - Model: `model_flex` (no rigid bodies, histone folds held by SMOG terms). Everything except the core equals stage 1.
-- dt check for the flex model (C2a, C2af10, C2aL), a zero-force control, then single-nucleosome pulling rerun from scratch.
-- Check (G3): step size and order, the Kono 2018 all-atom unwrapping PMF (doi 10.1371/journal.pcbi.1006024), and the MT DFS x‡ (0.65–1.0 nm) as a mechanism check.
+- dt check for the flex core (0 pN; 10 pN; 0 pN with Langevin), a zero-force control, then single-nucleosome pulling rerun from scratch.
+- Check (single-nucleosome pulling): step size and order, the Kono 2018 all-atom unwrapping PMF (doi 10.1371/journal.pcbi.1006024), and the MT DFS x‡ (0.65–1.0 nm) as a mechanism check.
 - If the flex core does not hold the DNA correctly, adding the Niina 2017 H-bond Gō term is model development, decided separately.
 
 ### Stage 3: arrays with the flex core
 - Rigid and flex arrays under the same conditions: size, salt, force, box, start structure, thermostat.
-- 0 pN stacking, 4 pN clutch (rigid vs flex), then high-force unwrapping with the flex core only, since the rigid model can release outer DNA only.
+- 0 pN stacking, 4 pN clutch (rigid vs flex), then high-force unwrapping with the flex core only, since the authors' model can release outer DNA only.
 - Question: does unwrapping change unstacking, clutch formation and the F-x response?
 
 ### Stage 4: linker length, tail deletion, acetylation
@@ -79,7 +79,7 @@ Principles:
 - **Rules for every session (MD PC, home PC, office PC):**
   1. Before starting a task, set its Status to In Progress and its Machine field, and comment what will run where. Include the PC, GPU, commit and image tag.
   2. When a run finishes, comment the result on the issue: the values, the output path on that PC, and the gate or comparison outcome. Large outputs stay local. Curated results go to Dropbox `results/` (`docs/RESULTS_CONVENTION.md`).
-  3. Work split across PCs is tracked in comments on one issue (e.g. the G1 F-x forces per PC).
+  3. Work split across PCs is tracked in comments on one issue (e.g. the DNA stiffness check F-x forces per PC).
   4. Decisions that are the user's stay with the user. A session records the decision on the issue, quoting the user's words, and never treats another session's comment as approval.
   5. Code changes go through a branch and the user's approval of the file list before they reach main.
 - Direct session-to-session messages are still allowed for urgent coordination. Anything decided or measured goes on the issue too.

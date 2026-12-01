@@ -125,7 +125,7 @@ def build_flex_system(prot_pdbs, dna_specs, pair_coeff, ion_types, box_nm, rigid
                       native_scales=(1.0, 1.0, 1.0), p_dna_wca=True, pme=(3.5, 0.877483, 128), prefix="cg",
                       dna_rules="openabc"):
     """box_nm: float (cube) or (a, b, c) orthorhombic. pme grid: int (scaled by edge length) or (nx, ny, nz).
-    dna_rules: "openabc" (default) or "lammps" (eim.apply_lammps_dna_rules; no rigid groups in the flex model).
+    dna_rules: "openabc" (default) or "lammps" (eim.apply_lammps_dna_rules; no rigid groups in the flex core).
     Returns model, system, info (as explicit_ion_model.build_system, plus native pairs and tail mask)."""
     assert dna_rules in ("openabc", "lammps"), dna_rules
     box = np.array([box_nm] * 3 if np.isscalar(box_nm) else box_nm, float)

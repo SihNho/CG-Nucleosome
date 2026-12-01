@@ -5,9 +5,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "report", "array_geometry_2026-11-17.html")
 RUNS = [("geom_run1", "run1", "1 mM MgCl₂, 열린 시작, 50–182 ns", "s1"),
-        ("geom_ga", "(가)", "150 mM NaCl + 2 mM MgCl₂, 열린 시작, 50–100 ns", "s2"),
+        ("geom_ga", "Na150Mg2 box75", "150 mM NaCl + 2 mM MgCl₂, 열린 시작, 50–100 ns", "s2"),
         ("geom_twostart", "two-start", "1 mM MgCl₂, two-start 시작, 10–100 ns", "s3"),
-        ("geom_na", "(나)", "run1 149 ns → (가) 염 조건, 10–100 ns", "s4")]
+        ("geom_na", "Na150Mg2 box60", "run1 149 ns → 150 mM NaCl + 2 mM MgCl₂, 10–100 ns", "s4")]
 S, F, ST = {}, {}, {}
 for d, *_ in RUNS:
     S[d] = json.load(open(os.path.join(HERE, "out", d, "summary.json")))
@@ -207,7 +207,7 @@ th {{ text-align:left; font-weight:600 }} thead th {{ color:var(--fg2); font-wei
 </div>
 
 <h2>지표별 분포</h2>
-<p class="note">점은 중앙값, 진한 막대는 25–75%, 선은 5–95%입니다. 속이 빈 마름모는 만든 시작 구조의 값입니다(run1과 (가)는 같은 시작, (나)는 run1 149 ns 프레임에서 시작해서 표시하지 않음). 음영과 점선은 논문이 PDB의 실험 구조들을 분석해 본문에 숫자로 적은 범위입니다(우리 시뮬레이션 값이 아님). 표시가 없는 지표는 논문이 숫자를 본문에 주지 않은 것입니다. "쌓인 쌍"은 i,i+2 거리가 8 nm 미만인 프레임만 썼습니다. 마우스를 올리면 수치가 나옵니다.</p>
+<p class="note">점은 중앙값, 진한 막대는 25–75%, 선은 5–95%입니다. 속이 빈 마름모는 만든 시작 구조의 값입니다(run1과 Na150Mg2 box75는 같은 시작, Na150Mg2 box60은 run1 149 ns 프레임에서 시작해서 표시하지 않음). 음영과 점선은 논문이 PDB의 실험 구조들을 분석해 본문에 숫자로 적은 범위입니다(우리 시뮬레이션 값이 아님). 표시가 없는 지표는 논문이 숫자를 본문에 주지 않은 것입니다. "쌓인 쌍"은 i,i+2 거리가 8 nm 미만인 프레임만 썼습니다. 마우스를 올리면 수치가 나옵니다.</p>
 <div class="legend">{legend}</div>
 <div class="legend marks">{markleg}</div>
 <div class="grid2">{panels}</div>
@@ -221,7 +221,7 @@ th {{ text-align:left; font-weight:600 }} thead th {{ color:var(--fg2); font-wei
 <div class="tw"><table><thead><tr><th>지표</th><th>1ZBB</th><th>5OY7</th><th>two-start 시작 구조</th><th>우리 실행 (중앙값 범위)</th></tr></thead><tbody>{"".join(ref_rows)}</tbody></table></div>
 
 <h2>쌓이지 않은 i,i+2 쌍</h2>
-<p class="note">i,i+2 거리가 8 nm 이상인 프레임입니다. run1은 이런 쌍이 40%이고 대부분 멀리 떨어져 있어서(18.8 nm), 거리 분포가 두 덩어리로 나뉩니다. (가)는 마지막 3분의 1 구간에서 거의 모든 쌍이 쌓였습니다.</p>
+<p class="note">i,i+2 거리가 8 nm 이상인 프레임입니다. run1은 이런 쌍이 40%이고 대부분 멀리 떨어져 있어서(18.8 nm), 거리 분포가 두 덩어리로 나뉩니다. Na150Mg2 box75는 마지막 3분의 1 구간에서 거의 모든 쌍이 쌓였습니다.</p>
 <div class="tw"><table><thead><tr><th>지표</th>{"".join(f"<th>{n}</th>" for _, n, *_ in RUNS)}</tr></thead><tbody>{"".join(open_rows)}</tbody></table></div>
 
 <h2>시간에 따른 변화</h2>
@@ -231,13 +231,13 @@ th {{ text-align:left; font-weight:600 }} thead th {{ color:var(--fg2); font-wei
 <h2>읽는 법과 해석</h2>
 <ul>
 <li><b>이웃 nucleosome끼리의 방향이 실험과 다릅니다.</b> 1ZBB와 5OY7에서 i와 i+1은 면이 65–76°로 거의 수직인데, 우리 실행은 12–26°로 거의 나란합니다. 두 줄로 쌓인 더미가 서로 면을 마주하는 사다리 모양에 가깝습니다. 1ZBB도 linker histone이 없으므로, linker histone이 없어서 생긴 차이로 설명할 수는 없습니다.
-  <ul><li>run1과 (가)는 시작 구조가 25°였고 거기서 크게 벗어나지 않았습니다.</li>
+  <ul><li>run1과 Na150Mg2 box75는 시작 구조가 25°였고 거기서 크게 벗어나지 않았습니다.</li>
   <li>two-start는 1ZBB와 같은 70° 근처에서 시작했는데 1 ns 안에 풀린 뒤 30–40°로 내려왔습니다. 모델이 1ZBB 배치를 유지하지 못한다는 뜻입니다. 결정 환경(이웃 분자와의 접촉, 높은 농도)과 용액 시뮬레이션의 차이일 수도 있습니다.</li></ul></li>
 <li><b>쌓임은 생기지만 결정보다 느슨하고 옆으로 밀려 있습니다.</b> 쌓인 i,i+2 쌍의 rise(4.9–5.3 nm, two-start 6.5)는 1ZBB(5.3–5.4)와 비슷합니다. 하지만 shift가 5–5.6 nm(1ZBB 2.3)라서 거리가 7–7.5 nm(1ZBB 5.8)가 됩니다. 논문 전체 구조의 "대부분 약 7 nm"와는 맞지만, 그 대부분은 linker histone이 붙은 구조입니다. two-start는 shift가 1.9 nm로 1ZBB에 가장 가깝지만 rise가 6.5 nm로 더 벌어져 있습니다.</li>
 <li><b>i,i+2 dyad 각도</b>는 쌓인 쌍의 중앙값이 37–42°로 1ZBB(25°)보다 크고, 5OY7(33–36°)과 비슷합니다.</li>
-<li><b>linker는 살짝 굽어 있습니다.</b> i,i+1 거리 중앙값이 1ZBB보다 0.4–2.6 nm 짧고, α·β 분포에 긴 꼬리(5–95%가 2–78°)가 있습니다. linker 사이 거리도 1ZBB의 4.9 nm보다 큰 5.8–7.5 nm(중앙값)입니다. run1과 two-start가 가장 많이 굽었고 (가)가 가장 곧습니다.</li>
+<li><b>linker는 살짝 굽어 있습니다.</b> i,i+1 거리 중앙값이 1ZBB보다 0.4–2.6 nm 짧고, α·β 분포에 긴 꼬리(5–95%가 2–78°)가 있습니다. linker 사이 거리도 1ZBB의 4.9 nm보다 큰 5.8–7.5 nm(중앙값)입니다. run1과 two-start가 가장 많이 굽었고 Na150Mg2 box75가 가장 곧습니다.</li>
 <li><b>이전 보고서 표현 수정</b>: two-start의 시작 fibre를 "i,i+2 6 nm로 너무 조였다"고 적었는데, 1ZBB 자체가 5.8 nm입니다. 실험 구조보다 조인 것이 아니라, 모델의 쌓임 거리가 1ZBB보다 약 1.2 nm 멀다고 보는 것이 맞습니다.</li>
-<li><b>염 조건 효과</b>: (가)와 (나)(150 mM NaCl + 2 mM MgCl₂)는 run1(1 mM MgCl₂)보다 i,i+1 거리가 길고, dyad 각도가 실험 범위에 더 가깝고, α가 작습니다. 이 조건에서 fibre가 더 규칙적이라는 기존 결과(쌓인 비율 0.90, 46.1 S)와 같은 방향입니다.</li>
+<li><b>염 조건 효과</b>: Na150Mg2 box75와 Na150Mg2 box60(150 mM NaCl + 2 mM MgCl₂)는 run1(1 mM MgCl₂)보다 i,i+1 거리가 길고, dyad 각도가 실험 범위에 더 가깝고, α가 작습니다. 이 조건에서 fibre가 더 규칙적이라는 기존 결과(쌓인 비율 0.90, 46.1 S)와 같은 방향입니다.</li>
 </ul>
 
 <h2>계산 방법</h2>
@@ -247,7 +247,7 @@ th {{ text-align:left; font-weight:600 }} thead th {{ color:var(--fg2); font-wei
 <li>원반 법선: 감긴 147 bp 중심의 SVD 세 번째 축. dyad: 두 H3 코어 중심의 수직이등분면에서 0.3 nm 안에 있는 염기쌍 중 73번에 가장 가까운 것. 모든 실행, 모든 프레임에서 중앙값이 73번이었습니다.</li>
 <li>rise·shift는 i의 원반 기준입니다. α·β는 코어 가장자리 쪽 linker 10 bp의 직선을 원반 면과 dyad 축 면에 투영해서, 면 안 dyad 방향과 이루는 예각입니다. 논문의 α·β 설명에서 "dyad axis"가 SVD 첫 번째 축인지 H3로 정한 dyad인지 분명하지 않아, H3 dyad를 원반 면에 투영해 썼습니다. 그래서 α·β는 우리 실행끼리만 비교하는 것이 안전합니다.</li>
 <li>inter-linker 거리: 20 bp linker 중심 사이 거리(linker 10쌍).</li>
-<li>버린 구간: run1과 (가) 50 ns, two-start와 (나) 10 ns. 기존 보고서와 같습니다.</li>
+<li>버린 구간: run1과 Na150Mg2 box75 50 ns, two-start와 Na150Mg2 box60 10 ns. 기존 보고서와 같습니다.</li>
 <li>코드: <code>explicit_ion/analysis/array_geometry.py</code>, 이 페이지는 <code>array_geometry_report.py</code>로 만들었습니다. 결과는 <code>analysis/out/geom_*</code>에 있습니다.</li>
 </ul>
 

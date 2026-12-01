@@ -18,7 +18,7 @@ SHIFT = 30.0                    # nm; LAMMPS box is centred at 0, OpenMM's at BO
 V_LMP2OMM = 100.0               # A/fs -> nm/ps
 F_LMP2OMM = 41.84               # kcal/mol/A -> kJ/mol/nm
 PME_FINE = (2.0, 1.30411, 240)  # converged Ewald (validate_full.py)
-PME_PROD = (3.5, 0.877483, 128) # production setting of the Stage 2 / single-nucleosome runs
+PME_PROD = (3.5, 0.877483, 128) # production setting of the pair PMF / single-nucleosome runs
 
 
 def read_dump(path, max_frames=None):

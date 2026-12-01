@@ -1,4 +1,4 @@
-"""Stage 2, paper conditions: two 147-bp 601 nucleosomes with explicit ions, umbrella window in (r, theta).
+"""Pair PMF, paper conditions: two 147-bp 601 nucleosomes with explicit ions, umbrella window in (r, theta).
 
   python run_pair2d.py <outdir> <r0 A> <theta0 deg> <n Na> <n Mg> <n Cl> <box nm> <total steps> <device> [thermostat nh|langevin]
 

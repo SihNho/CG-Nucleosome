@@ -13,7 +13,7 @@ Pin one GPU (scripts/cgrun.sh, or CUDA_VISIBLE_DEVICES); --device also sets CG_T
      value must match the reference to 1e-9 absolute + 1e-6 relative, and the matched-item counts exactly.
   c  x3dna template rebuild for 150 bp (stiffness_1123/stiff_tpl.py): both CG templates' atom lists exact and
      coordinates within 0.002 A of the reference (the PDB's last decimal can flip between rebuilds), RMSDs to 1e-6 A.
-  d  (--cuda only) one stage-2 window build with the authors' rules, r60 theta0, 80 A start, 0 MD steps
+  d  (--cuda only) one pair-PMF window build with the authors' rules, r60 theta0, 80 A start, 0 MD steps
      (model/run_pair2d_rules.py): particles, n_rule_excl exact; E_before_min within 0.05 kcal/mol (mixed precision,
      provisional tolerance) of the 3080 value.  Uses about one minute of GPU time for the minimisation.
      E_after_min is reported only, never gated or used as a target: the CUDA minimiser's summation order is not
@@ -195,7 +195,7 @@ if "c" in gates:
     g["pass"] = rc == 0 and not g["fails"]
     res["gates"][name] = g
 
-# ---------------- d: stage-2 window build on CUDA (optional) ----------------
+# ---------------- d: pair-PMF window build on CUDA (optional) ----------------
 if "d" in gates:
     name = "d_stage2_r60_t0_lammps"; d = f"{work}/{name}"
     ENV.update(DNA_RULES="lammps", RSTART_MIN_A="80")

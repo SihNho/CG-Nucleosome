@@ -8,9 +8,9 @@
 |---|---|---|---|---|---|---|---|
 | 3080 `bare150_authorsTpl_lammpsRules` | 저자 + 저자 | 5–150 ns (145 ns) | **74 ± 12 nm** | 89, 56, 74, 119, 57 | 68 / 81 | 70 nm | 81 nm (67, 109, 78) |
 | 3060 `bare150_openabcTpl_lammpsRules` (23 ns에서 중지) | OpenABC + 저자 | 5–23 ns (18 ns) | 96 ± 57 nm | 112, 162, 38, 89, 369 | 99 / 93 | 98 nm | 107 nm (199, 46, 278) |
-| G1 (사무실 PC, 그쪽 보고) | OpenABC + OpenABC | 50 ns | 67 ± 7 nm | 54–93 | – | 66 nm | – |
+| 사무실 PC local run (그쪽 보고) | OpenABC + OpenABC | 50 ns | 67 ± 7 nm | 54–93 | – | 66 nm | – |
 
-- R² 맞춤: `lp_robust.py --skip-ns 5 --trim 5 --kmin 10 --blocks 5` (G1 보고와 같은 스크립트·기본값). 앞/뒤 절반은 `--blocks 2`.
+- R² 맞춤: `lp_robust.py --skip-ns 5 --trim 5 --kmin 10 --blocks 5` (사무실 PC 보고와 같은 스크립트·기본값). 앞/뒤 절반은 `--blocks 2`.
 - 접선 상관: `dna_stiffness.py --free --skip-ns 5 --smax 30`. G1의 "짧은 거리 접선 상관 66 nm"은 lp_robust의 s ≤ 15 nm 값에 해당.
 - 3060 18 ns 값은 블록이 38–369 nm로 흩어져 쓸 수 없음.
 

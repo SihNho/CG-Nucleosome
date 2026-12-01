@@ -1,19 +1,19 @@
 # repo_seed: MD PC code tree (2026-11-28)
 
-Copied from the MD PC WSL tree `~/md_nucleosome_WT` (host 20185292-p02, conda env nucmd). This is the tree that produced stage-2 2a (both rules), the array runs, and stiffness_1123. The layout mirrors CG_ROOT: `explicit_ion/...` and `ref/...`.
+Copied from the MD PC WSL tree `~/md_nucleosome_WT` (host 20185292-p02, conda env nucmd). This is the tree that produced the pair PMF (both rules), the array runs, and stiffness_1123. The layout mirrors CG_ROOT: `explicit_ion/...` and `ref/...`.
 
 Scope: code and small inputs only. Not included: trajectories, checkpoints, system XML, x3dna, LAMMPS builds (`tools/`), and the array production inputs other than the two files build_check needs.
 
 ## Contents
 | path | what | note |
 |---|---|---|
-| `explicit_ion/model/` | rigid-core model (`explicit_ion_model.py`, unchanged since 2026-11-18 17:00) and run scripts | `run_pair2d_rules.py` = stage-2 production; `provenance.py` |
+| `explicit_ion/model/` | rigid-core model (`explicit_ion_model.py`, unchanged since 2026-11-18 17:00) and run scripts | `run_pair2d_rules.py` = pair PMF production; `provenance.py` |
 | `explicit_ion/model_flex_v1123/` | flexible-core model as used for stiffness_1123 (= Dropbox `model_flex` of 11/21 23:39, with `--dna-rules`) | `tests/build_check.py` is the Dropbox version (with `--dna-rules`) |
 | `explicit_ion/stiffness_1123/` | `stiff_tpl.py` (templates), `stiff_run.sh`, `stiff_lp.sh`, `twist_stiff.py`, `RESULTS.md`, the two CG templates | |
 | `explicit_ion/port_check/` | `param_audit.py` and the other port-check scripts, `INSTRUCTIONS.md`; `audit_authors_tbl.py` (authors' BaseSteps table patch) | LAMMPS run dirs left out (5.9 GB) |
 | `explicit_ion/gates/` | `run_gates.py` and MD PC references in `ref_mdpc/` | see below |
 | `explicit_ion/stage2/` | `inputs/` (601 DNA on the 1KX5 path), `sens2d.py` | |
-| `explicit_ion/lmp_ref/` | the authors' single-nucleosome LAMMPS reference: data file, lists, pair coefficients, rigid group file, frames A/B, logs | needed by stage 2 (pair coeff, rigid groups) and gate b |
+| `explicit_ion/lmp_ref/` | the authors' single-nucleosome LAMMPS reference: data file, lists, pair coefficients, rigid group file, frames A/B, logs | needed by the pair PMF (pair coeff, rigid groups) and gate b |
 | `explicit_ion/full_check/` | `validate_full.py` build outputs incl. `ref_frames.dat` | |
 | `explicit_ion/array/...` | `n12_l20_Mg1mM/run1/cg_dna_template.pdb` (template for every bare-DNA cut), `n12_l20_tw34.3/{dna.pdb,prot_5.pdb,fasta.txt}` (mono187 for build_check) | |
 | `build/` (added 11/28 evening) | `build_tetranucleosome.py` (our own script, 11/10), `repeat_197bp.fasta`, `render.pml` | `model/build_array.py` and `build_twostart.py` import only its helper functions (kabsch, fnab, retwist, …). It imports PyMOL, which is in nucmd. Not copied: the PDB inputs `1KX5.pdb` and `1zbb/1ZBB.pdb` (public wwPDB entries, fetch from RCSB) and the 4.7 MB output `tetranuc_601_NRL197_initial.pdb` |
@@ -28,7 +28,7 @@ CG_ROOT=<root> CG_OUT=<dir> X3DNA=/opt/x3dna python explicit_ion/gates/run_gates
 - **a: model_flex build fingerprint.** Both `dna_rules`, Reference platform. Exact on counts, exclusions, `positions_sha`, mass and charge sums. |ΔE| ≤ 1e-6 kcal/mol per force group. `system_xml_sha` is reported but not gated.
 - **b: rigid-core parameter audit.** Compared against the authors' LAMMPS lists, with both base-step tables. Every max/mean |d| must match to 1e-9 + 1e-6 rel, and every matched count must be exact.
 - **c: x3dna rebuild of the two 150 bp templates.** Atom list exact, coordinates within 0.002 Å. The last PDB decimal flipped between the 11/23 build and today (max 0.001 Å), so this gate does not compare file hashes.
-- **d (CUDA): one stage-2 window build.** Authors' rules, r60 θ0, 80 Å start, 0 steps. Counts exact, `E_before_min` within 0.05 kcal/mol (provisional) of the 3080 value 5807.2197. Not run today because no GPU work was approved; the reference is the setup.json of the 11/22 run.
+- **d (CUDA): one pair-PMF window build.** Authors' rules, r60 θ0, 80 Å start, 0 steps. Counts exact, `E_before_min` within 0.05 kcal/mol (provisional) of the 3080 value 5807.2197. Not run today because no GPU work was approved; the reference is the setup.json of the 11/22 run.
 - **MD PC result 2026-11-28 (nucmd, CPU):** a, b and c pass against `ref_mdpc/`, made today with `--make-ref` and re-run.
   - The b audits are identical to the 11/23 audits.
   - The c templates are within 0.001 Å of the 11/23 templates used in the stiffness runs.
@@ -61,7 +61,7 @@ The earlier mismatch between `build_check_mdpc.json` (11/21) and the office PC (
   `openmm.app.Modeller.addHydrogens` creates an OpenMM Context with no platform (modeller.py:1101). With a GPU visible,
   OpenMM picks CUDA single, and reading the positions back rounds every heavy-atom coordinate to float32 (~3e-5 Å at
   450 Å). With the GPU hidden it picks CPU and keeps double. The same code therefore built two template states:
-  - CUDA-rounded: the production builds checked so far (all MD PC launchers kept the GPU visible: stage-2 windows,
+  - CUDA-rounded: the production builds checked so far (all MD PC launchers kept the GPU visible: pair-PMF windows,
     stiffness_1123 templates, g1fx; array templates probably too but unverified), and the gate d ref (= the 11/22
     window's setup.json). The committed `stiffness_1123/templates/cg_tpl_{openabc,authors}_template.pdb` (MD PC RTX 3080,
     11/23) are byte-identical to the CUDA state built on home and office (sha256 2bcb2421… / 607059e5…).

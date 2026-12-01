@@ -1,4 +1,4 @@
-"""Stage 2 pair PMF: OpenABC DNA rules vs authors' (LAMMPS) DNA rules.
+"""Pair PMF: OpenABC DNA rules vs authors' (LAMMPS) DNA rules.
 
 Data sets (all cut at --tmax-ns so both rules have the same length):
   L  = ../stage2/p601_150Na_2Mg_lammpsrules   (dna_rules="lammps")

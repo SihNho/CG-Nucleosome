@@ -10,12 +10,12 @@ by reproducing published results before it is used for array production (see `Si
 | `env/` | Docker image = the MD PC conda env "nucmd", build-for-build (`conda-linux-64.lock`) |
 | `scripts/cgrun.sh`, `cgrun.ps1` | run any command in the image on one pinned GPU; records git commit + image |
 | `explicit_ion/gates/` | `run_gates.py`: a machine may run production only after these pass (references in `ref_mdpc/`) |
-| `explicit_ion/model/` | rigid-core model (`explicit_ion_model.py`) and stage-2 pair / array run scripts |
+| `explicit_ion/model/` | rigid-core model (`explicit_ion_model.py`) and pair PMF / array run scripts |
 | `explicit_ion/model_flex_v1123/` | flexible-core model (unwrapping), pulling, DNA stiffness; `local/` = office PC launchers |
 | `explicit_ion/port_check/`, `full_check/` | LAMMPS vs OpenMM port checks (`param_audit.py`, `validate_full.py`) |
 | `explicit_ion/stage2/` | pair-PMF inputs (Lin & Zhang Fig. 5 reproduction) |
-| `explicit_ion/stiffness_1123/` | G1 bare-DNA stiffness: templates and scripts |
-| `explicit_ion/g1_fx/`, `g2_fx/` | plans for G1 force-extension and G2 (Liu 2022 12-mer F-x) |
+| `explicit_ion/stiffness_1123/` | DNA stiffness check, 150 bp bare DNA: templates and scripts |
+| `explicit_ion/g1_fx/`, `g2_fx/` | plans for the DNA stiffness check F-x and the 12-mer force–extension (Liu 2022) |
 | `explicit_ion/analysis/` | analysis scripts (WHAM, rule comparison, tails, geometry, ChimeraX renders) |
 | `build/` | all-atom tetranucleosome builder (1KX5 template, PyMOL); its helpers are used by `model/build_array.py`; PDB inputs come from RCSB |
 | `explicit_ion/lmp_ref/`, `ref/` | authors' reference inputs (third-party, see below) |

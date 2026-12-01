@@ -50,10 +50,10 @@ switch ($Stage) {
     Invoke-Run "mono_fdcheck" ($NUC + @("--mode","free","--box","30,30,40","--fd-check","5"))
     Invoke-Run "mono_free" ($NUC + @("--mode","free","--box","40,40,40","--ns","20"))
   }
-  "A2" {   # G1 redo (2026-11-22). Clamps first, then the free run extended in place to 150 ns.
+  "A2" {   # DNA stiffness redo (2026-11-22). Clamps first, then the free run extended in place to 150 ns.
     # 2026-11-22: the stage-A clamps used the default transverse spring on end 2 (kxy 0.5 pN/nm, ~70x the chain's own
     # transverse stiffness F/L at 0.5 pN), which suppresses bending fluctuations and inflates extension and Lp.
-    # G1 clamps are redone without it (kxy 0), in a wider box so the free end can wander laterally.
+    # The bare-DNA clamps are redone without it (kxy 0), in a wider box so the free end can wander laterally.
     foreach ($F in "0.5","1","2","5","10") {
       Invoke-Run "bare200k0_F$F" @("--bare","200","--bare-start","100","--template",$TPL,"--mode","clamp","--force",$F,"--kxy","0","--box","40,40,80","--ns","40","--max-ext","1000") }
     Invoke-Extend "bare150_free" @("--bare","150","--bare-start","100","--template",$TPL,"--mode","free","--box","70,70,70","--ns","150")

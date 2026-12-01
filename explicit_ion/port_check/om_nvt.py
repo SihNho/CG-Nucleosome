@@ -2,7 +2,7 @@
 
   python om_nvt.py --frame start.dump --prot P --dna D --data DATA --pc PC --rigid GROUPFILE --ns 10 --seed 1 --out DIR
 
-Same settings as Stage 2 pair windows / arrays: rigid core + inner 73 bp, Nose-Hoover 300 K (1 ps), 10 fs,
+Same settings as the pair-PMF windows / arrays: rigid core + inner 73 bp, Nose-Hoover 300 K (1 ps), 10 fs,
 CUDA mixed, production Ewald, LAMMPS masses. Starts from the authors' frame (step-0 positions of start.dump),
 new velocities from --seed. Saves all particles every 10 ps to all.f32 (float32, n x 3, nm, unwrapped),
 energy.csv (time_ps, epot, ekin kcal/mol). Resumable.

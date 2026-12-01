@@ -1,4 +1,4 @@
-"""Frame "M2" for the port check: two nucleosomes in contact + Na+/Mg2+/Cl- (the conditions of stage 2), built from
+"""Two-nucleosome frame (`m2`) for the port check: two nucleosomes in contact + Na+/Mg2+/Cl- (the conditions of the pair PMF), built from
 the single-nucleosome L1 frame, as LAMMPS inputs in the authors' format and as an npz for OpenMM.
 
   python mk_m2.py --src lmp_terms --npz stage1_terms/terms.npz --out lmp_m2 [--r 6.2 --theta 30 --nmg 400]
@@ -122,7 +122,7 @@ def topo(name, n):
     return out
 B, An, Dh = topo("Bonds", 2), topo("Angles", 3), topo("Dihedrals", 4)
 with open(f"{a.out}/data.m2", "w") as f:
-    f.write("two nucleosomes + Na/Mg/Cl, port-check frame M2 (built by mk_m2.py)\n\n")
+    f.write("two nucleosomes + Na/Mg/Cl, port-check two-nucleosome frame (built by mk_m2.py)\n\n")
     f.write(f"{N} atoms\n{len(B)} bonds\n{len(An)} angles\n{len(Dh)} dihedrals\n\n")
     for ln in head:
         if any(w in ln for w in ("atom types", "bond types", "angle types", "dihedral types", "xlo", "ylo", "zlo")):
@@ -155,7 +155,7 @@ for fn in os.listdir(f"{a.src}/forcefield"):
 np.savez_compressed(f"{a.out}/m2.npz", xyz_nm=X, types=T)
 
 body = open(f"{a.src}/LT.in").read().split("undump f\n", 1)[1]
-open(f"{a.out}/LM2.in", "w").write("""# Port-check frame M2: two nucleosomes + Na/Mg/Cl. Force field lines as in the authors' input; all flexible, every
+open(f"{a.out}/LM2.in", "w").write("""# Port-check two-nucleosome frame: two nucleosomes + Na/Mg/Cl. Force field lines as in the authors' input; all flexible, every
 # pair, pppm 1e-6, histone SMOG dihedrals (k = 0) and native-contact list (one zero entry) off. Single-point only.
 units               real
 atom_style          awsemmd

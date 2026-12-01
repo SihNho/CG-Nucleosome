@@ -1,4 +1,4 @@
-# Stage A (G1, bare-DNA stiffness) on the local RTX 2070 SUPER, openabc DNA rules.
+# Stage A (bare-DNA stiffness) on the local RTX 2070 SUPER, openabc DNA rules.
 # Same commands as md_pc/run_batch.sh stage A. Resumable: finished runs are skipped.
 #   powershell -File run_stageA_local.ps1
 $ErrorActionPreference = "Continue"

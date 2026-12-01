@@ -1,4 +1,4 @@
-"""Frame M2 (two nucleosomes + Na/Mg/Cl): per-term forces, LAMMPS (authors' code) vs the OpenMM port.
+"""Two-nucleosome frame `m2` (two nucleosomes + Na/Mg/Cl): per-term forces, LAMMPS (authors' code) vs the OpenMM port.
 
   python m2_compare.py --dir lmp_m2 --prot P --dna D --pc PC [--platform Reference]
 OpenMM: double precision, fine Ewald (2.0 nm, alpha 1.30411, 240^3). Units kcal/mol/A.
