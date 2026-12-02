@@ -62,7 +62,7 @@ def checks(path):
         if re.search(r"guide lane|가이드", line, re.I) and re.search(r"\b(PASS|FAIL)(ED)?\b|통과|실패", line) \
                 and not re.search(r"(매기지 않|no (PASS|FAIL)|PASS/FAIL (없|을 매기))", line):
             out.append(f"line {i}: verdict wording next to the guide lane; guide results are values only")
-    if path.lower().endswith(".html") and "lightbox" not in text.lower():
+    if path.lower().endswith(".html") and 'id="lbstage"' not in text and "lightbox" not in text.lower():
         out.append("HTML report without the click-to-zoom snippet (explicit_ion/analysis/report_lightbox.html)")
     return out
 
