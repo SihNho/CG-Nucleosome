@@ -23,6 +23,10 @@ Temperature per class uses full-step velocities (velocity-Verlet type integrator
 (OpenABC createRigidBodies; the rest of the body are massless virtual sites).
 --thermostat langevin: LangevinMiddleIntegrator at --friction 1/ps instead of Nose-Hoover, as in every flex pull
 so far (pull_mono). Per-class T then uses the velocities OpenMM reports for that integrator (a small O(dt^2) offset).
+--thermostat nh2: two Nose-Hoover thermostats as in the authors' LAMMPS input (model/thermostats.py, #14 2026-12-02):
+one on the histone core (authors: the rigid body; flex: the histone core residues of the group file), one on the
+rest. The flex model then also writes T_core_K and T_tail_K (the two parts of T_prot_K); in the authors' model
+T_rigid_K is the core + inner 73 bp, T_prot_K the tails and T_dna_K the DNA outside the rigid body.
 NVE: velocity Verlet written as a CustomIntegrator (NoseHooverIntegrator without thermostats segfaults here on CUDA).
 """
 import os, sys, json, time, argparse, hashlib, math
@@ -32,6 +36,7 @@ import numpy as np, openmm as mm, openmm.unit as unit
 from scipy.spatial import cKDTree
 import flex_model as fm, inputs, nucl_geom as ng
 import explicit_ion_model as eim
+import thermostats
 
 PN = 0.60221                     # kJ/mol/nm per pN
 KB = 0.0083144626                # kJ/mol/K
@@ -62,7 +67,8 @@ ap.add_argument("--dt", type=float, default=10.0, help="fs")
 ap.add_argument("--ns", type=float, default=20.0)
 ap.add_argument("--force", type=float, default=0.0, help="symmetric pull (pN), run stage")
 ap.add_argument("--nh-coll", type=float, default=1.0, help="Nose-Hoover collision frequency (1/ps)")
-ap.add_argument("--thermostat", default="nh", choices=("nh", "langevin"), help="run stage")
+ap.add_argument("--thermostat", default="nh", choices=("nh", "nh2", "langevin"),
+                help="run stage: nh one Nose-Hoover over all, nh2 histone core + rest, langevin")
 ap.add_argument("--friction", type=float, default=0.1, help="Langevin friction (1/ps), --thermostat langevin")
 ap.add_argument("--dt-ramp", default="", help='optional start-up "fs:steps,fs:steps" (as run_array2 DT_RAMP)')
 ap.add_argument("--seed", type=int, default=1)
@@ -161,7 +167,14 @@ def classes(system, info, rigid):
             out[c] = dict(idx=idx, dof=3 * len(idx) - ncon[c], mass=mass[idx])
     cmm = any(isinstance(f, mm.CMMotionRemover) for f in system.getForces())
     dof_all = sum(v["dof"] for v in out.values()) - (3 if cmm else 0)
-    return out, dof_all, cmm
+    sub = {}
+    if not rigid:                                    # flex: protein split into histone core and tails (reported only)
+        tail = np.zeros(n, bool); tail[:NPH] = info["tail"]
+        assert ncon["prot"] == 0, "flex: constraints inside the protein would have to be split between core and tail"
+        for c, m in (("core", sel["prot"] & ~tail), ("tail", sel["prot"] & tail)):
+            i = np.where(m & (mass > 0))[0]
+            sub[c] = dict(idx=i, dof=3 * len(i), mass=mass[i])
+    return out, dof_all, cmm, sub
 
 
 def sha(path):
@@ -234,11 +247,15 @@ pull = mm.CustomCentroidBondForce(2, "-fz*(z2-z1)")
 pull.addGlobalParameter("fz", 0.0)
 pull.addGroup([int(i) for i in idx.end1]); pull.addGroup([int(i) for i in idx.end2]); pull.addBond([0, 1], [])
 pull.setUsesPeriodicBoundaryConditions(False); pull.setForceGroup(20); system.addForce(pull)
-CL, DOF, CMM = classes(system, info, rigid)
+CL, DOF, CMM, SUB = classes(system, info, rigid)
+TCL = dict(CL, **SUB)                               # every temperature column: classes, then flex core / tail
 
 if a.stage == "run" and a.thermostat == "langevin":
     integ = mm.LangevinMiddleIntegrator(300 * unit.kelvin, a.friction / unit.picosecond, a.dt * unit.femtosecond)
     integ.setRandomNumberSeed(a.seed)
+elif a.stage == "run" and a.thermostat == "nh2":
+    core = rigid[0] if rigid else np.where(~np.asarray(info["tail"], bool))[0]
+    integ, core_idx, rest_idx = thermostats.two_nose_hoover(system, core, a.dt, 300.0, a.nh_coll)
 elif a.stage == "run":
     integ = mm.NoseHooverIntegrator(300 * unit.kelvin, a.nh_coll / unit.picosecond, a.dt * unit.femtosecond)
 else:
@@ -256,6 +273,10 @@ else:
     integ.addConstrainVelocities()
 ctx = mm.Context(system, integ, plat, props)
 ctx.setParameter("fz", common["force"] * PN)
+NH_DOF = thermostats.thermostat_dof(integ) if a.stage == "run" and a.thermostat != "langevin" else []
+if a.stage == "run" and a.thermostat == "nh2":       # OpenMM's count per thermostat against the count used for T here
+    want = CL["rigid"]["dof"] if rigid else SUB["core"]["dof"]
+    assert CMM or (NH_DOF[0] == want and sum(NH_DOF) == DOF), (NH_DOF, want, DOF)   # no CM remover in these models
 if a.stage == "nve":                       # 1/m set from the host (1/m inside the kernel fails to compile on CUDA mixed)
     _m = [system.getParticleMass(i).value_in_unit(unit.dalton) for i in range(system.getNumParticles())]
     integ.setPerDofVariableByName("invm", [mm.Vec3(*([1.0 / v] * 3)) if v > 0 else mm.Vec3(0, 0, 0) for v in _m])
@@ -272,7 +293,7 @@ ion_sets = [np.where(lt == t)[0] for t in (35, 36, 37)]
 def observe(st, x, v):
     ep = st.getPotentialEnergy().value_in_unit(unit.kilocalorie_per_mole)
     ek = st.getKineticEnergy().value_in_unit(unit.kilocalorie_per_mole)
-    T = {c: float((d["mass"][:, None] * v[d["idx"]] ** 2).sum() / (d["dof"] * KB)) for c, d in CL.items()}
+    T = {c: float((d["mass"][:, None] * v[d["idx"]] ** 2).sum() / (d["dof"] * KB)) for c, d in TCL.items()}
     T_all = 2 * ek * 4.184 / (DOF * KB)
     xm = x[:nm]
     b = idx.bound_bp(xm); nb, nw, fb, lb = ng.wrapped_summary(b)
@@ -353,13 +374,15 @@ else:
         ramp.append([float(dfs), int(nst)])
     integ.setStepSize(a.dt * unit.femtosecond)
     json.dump(dict(common, start_dir=start_dir, start_sha=sha(os.path.join(start_dir, "start.npz")),
-                   integrator=("LangevinMiddleIntegrator" if a.thermostat == "langevin" else "NoseHooverIntegrator (chain)"),
+                   integrator={"langevin": "LangevinMiddleIntegrator", "nh": "NoseHooverIntegrator (chain)",
+                               "nh2": "NoseHooverIntegrator (two chains: histone core, rest)"}[a.thermostat],
+                   nh_dof=NH_DOF, dof_by_subclass={c: d["dof"] for c, d in SUB.items()},
                    nh_coll_per_ps=a.nh_coll, ramp=ramp,
                    constraint_tol=integ.getConstraintTolerance(), dof_all=DOF, cm_remover=CMM,
                    dof_by_class={c: d["dof"] for c, d in CL.items()},
                    n_by_class={c: int(len(d["idx"])) for c, d in CL.items()}, build_s=time.time() - t0),
               open("setup.json", "w"), indent=1)
-    open("obs.csv", "w").write("time_ps,epot_kcal,ekin_kcal,T_all_K," + ",".join(f"T_{c}_K" for c in CL)
+    open("obs.csv", "w").write("time_ps,epot_kcal,ekin_kcal,T_all_K," + ",".join(f"T_{c}_K" for c in TCL)
                                + ",n_bound,n_wrapped,first_wrapped,last_wrapped,d_D1_T_nm,d_D2_T_nm,ext_z_nm\n")
     open("macro.f32", "wb").close()
     rdf = np.zeros((0, 3, len(RDF_BINS) - 1)); rdf_frames = np.zeros(0, int)
@@ -380,7 +403,7 @@ while done < total:
     va = st.getVelocities(asNumpy=True).value_in_unit(unit.nanometer / unit.picosecond)
     ep, ek, T_all, T, nb, nw, fb, lb, d1, d2, ez = observe(st, xa, va)
     with open("obs.csv", "a") as g:
-        g.write(f"{done * dt_ps:.2f},{ep:.2f},{ek:.2f},{T_all:.2f}," + ",".join(f"{T[c]:.2f}" for c in CL)
+        g.write(f"{done * dt_ps:.2f},{ep:.2f},{ek:.2f},{T_all:.2f}," + ",".join(f"{T[c]:.2f}" for c in TCL)
                 + f",{nb},{nw},{fb},{lb},{d1:.3f},{d2:.3f},{ez:.3f}\n")
     rows += 1
     b = (done - 1) // blk_n
@@ -396,7 +419,7 @@ while done < total:
         json.dump(dict(steps=done, rows=rows, frames=frames), open("progress_tmp.json", "w"))
         os.replace("progress_tmp.json", "progress.json")
         rate = (done - sstart) * a.dt * 1e-6 / (time.time() - tstart) * 86400
-        print(f"{done * dt_ps / 1000:.2f} ns  T {T_all:.1f} K (" + " ".join(f"{c} {T[c]:.1f}" for c in CL)
+        print(f"{done * dt_ps / 1000:.2f} ns  T {T_all:.1f} K (" + " ".join(f"{c} {T[c]:.1f}" for c in TCL)
               + f")  wrapped {nw} bp [{fb},{lb}]  ext_z {ez:.1f} nm  {rate:.0f} ns/day", flush=True)
 st = ctx.getState(getPositions=True, getVelocities=True, getEnergy=True, getParameters=True)
 open("final.xml", "w").write(mm.XmlSerializer.serialize(st))

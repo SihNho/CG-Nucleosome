@@ -6,6 +6,9 @@
 #   flex_0pN            flex core, 40 x 40 x 140 nm, 0 pN, Nose-Hoover
 #   flex_10pN           flex core, same box, symmetric 10 pN, Nose-Hoover
 #   flex_0pN_langevin   flex core, 0 pN, Langevin middle 0.1/ps (the thermostat of the earlier flex pulls), 10 and 5 fs
+#   rigid_0pN_nh2       authors' model, 0 pN, two Nose-Hoover thermostats (histone core / rest, #14 2026-12-02), 10 and 5 fs
+#   flex_0pN_nh2        flex core, 0 pN, the same two thermostats, 10 and 5 fs
+# The two nh2 sets are not in the default list; name them to run them. They use the prepared starts of the other sets.
 # Nose-Hoover chain 1/ps (as run_array2). 10 / 5 / 2.5 fs x 20 ns from one prepared start per model; 1 ns without
 # thermostat per time step from the 10 fs end state (rigid_0pN, flex_0pN); then the summaries.
 #   bash run_dt_check.sh <gpu> <out dir> [sets]   sets: comma list of the names above (default all); rerun to resume.
@@ -37,7 +40,8 @@ summ() {
     > "$OUT/${name}_summary.txt" 2>&1
 }
 has rigid_0pN && step rigid_prep --stage prep $RIGID
-{ has flex_0pN || has flex_10pN || has flex_0pN_langevin; } && step flex_prep --stage prep $FLEX
+has rigid_0pN_nh2 && step rigid_prep --stage prep $RIGID
+{ has flex_0pN || has flex_10pN || has flex_0pN_langevin || has flex_0pN_nh2; } && step flex_prep --stage prep $FLEX
 for DT in 10 5 2.5; do
   has rigid_0pN && step rigid_0pN_dt${DT} --stage run --start /work/out/rigid_prep $RIGID --dt $DT --ns 20
   has flex_0pN && step flex_0pN_dt${DT} --stage run --start /work/out/flex_prep $FLEX --dt $DT --ns 20
@@ -49,6 +53,10 @@ if has flex_0pN_langevin; then
       --thermostat langevin --friction 0.1
   done
 fi
+for DT in 10 5; do
+  has rigid_0pN_nh2 && step rigid_0pN_nh2_dt${DT} --stage run --start /work/out/rigid_prep $RIGID --dt $DT --ns 20     --thermostat nh2
+  has flex_0pN_nh2 && step flex_0pN_nh2_dt${DT} --stage run --start /work/out/flex_prep $FLEX --dt $DT --ns 20     --thermostat nh2
+done
 for DT in 10 5 2.5; do
   has rigid_0pN && step rigid_0pN_nve${DT} --stage nve --from /work/out/rigid_0pN_dt10 $RIGID --dt $DT --ns 1 --obs-ps 1
   has flex_0pN && step flex_0pN_nve${DT} --stage nve --from /work/out/flex_0pN_dt10 $FLEX --dt $DT --ns 1 --obs-ps 1
@@ -60,4 +68,7 @@ done
 has flex_10pN && summ flex_10pN --runs 10=/work/out/flex_10pN_dt10,5=/work/out/flex_10pN_dt5,2.5=/work/out/flex_10pN_dt2.5
 has flex_0pN_langevin && summ flex_0pN_langevin \
   --runs 10=/work/out/flex_0pN_langevin_dt10,5=/work/out/flex_0pN_langevin_dt5
+for M in rigid_0pN_nh2 flex_0pN_nh2; do
+  has $M && summ $M --runs 10=/work/out/${M}_dt10,5=/work/out/${M}_dt5
+done
 say "done: $SETS"
