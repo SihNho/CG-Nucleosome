@@ -78,6 +78,10 @@ ap.add_argument("--base-steps", default="openabc", choices=("openabc", "authors"
                 help="base-step table of the DNA template (model/base_steps.py)")
 ap.add_argument("--template-base-steps", default="openabc", choices=("openabc", "authors"),
                 help="table that built --template (the array cg_dna_template.pdb: openabc); must equal --base-steps")
+ap.add_argument("--dyad-bond-k", type=float, default=0.0,
+                help="springs between the DNA around each dyad and H3/H4 core CA (kJ/mol/nm^2); 0 = off, the model as before")
+ap.add_argument("--dyad-bond-bp", type=int, default=5, help="with --dyad-bond-k: bp on each side of the dyad")
+ap.add_argument("--dyad-bond-cut", type=float, default=1.2, help="with --dyad-bond-k: sugar - CA distance in the built model (nm)")
 ap.add_argument("--duty", type=float, default=1.0,
                 help="GPU duty cycle (0-1]: after each chunk sleep so that compute time / wall time ~ duty "
                      "(leaves the GPU free for other work on a shared PC)")
@@ -104,6 +108,8 @@ if segs:
 seg_end = np.cumsum([t for _, t in segs])
 if os.path.exists("setup.json") and os.path.exists("state.chk"):   # resume: the schedule and the system must not change
     s0 = json.load(open("setup.json"))
+    for key, off in (("dyad_bond_k", 0.0), ("dyad_bond_bp", 5), ("dyad_bond_cut", 1.2)):   # absent in older runs = off
+        assert s0.get(key, off) == getattr(a, key), f"resume with a different {key}: {s0.get(key, off)!r} -> {getattr(a, key)!r}"
     for key in ("segments", "k", "k_last", "box", "seed", "na", "mg", "base_steps", "template", "template_base_steps",
                 "dna_rules", "nrl", "flank", "dt", "pair_coeff", "rigid_file", "array"):
         v = getattr(a, key)
@@ -144,6 +150,17 @@ for p, v in (("ka", 0.0 if free else kj(a.ka)), ("kxy", 0.0 if free else kj(a.kx
 f.addGroup([int(i) for i in idx.end1]); f.addGroup([int(i) for i in idx.end2]); f.addBond([0, 1], [])
 f.setUsesPeriodicBoundaryConditions(False); f.setForceGroup(20)
 system.addForce(f)
+
+bonds = None
+if a.dyad_bond_k > 0:
+    assert n_oct > 0, "--dyad-bond-k needs a nucleosome"
+    fb_, bonds = fm.dyad_bond_force(idx, idx.dyad_bp if arr else [a.flank + 147 // 2],
+                                    model.atoms[["x", "y", "z"]].to_numpy(float) / 10.0,
+                                    a.dyad_bond_bp, a.dyad_bond_cut, a.dyad_bond_k)
+    at = info["atoms"]
+    assert set(at.loc[bonds["dna_site"], "name"]) == {"S"} and set(at.loc[bonds["ca"], "name"]) == {"CA"}
+    assert sorted(set(bonds["oct"])) == list(range(n_oct)), "an octamer without dyad springs"
+    system.addForce(fb_)
 
 macro = inputs.orient_along_z(np.load("start_macro.npy") if os.path.exists("start_macro.npy")
                               else model.atoms[["x", "y", "z"]].to_numpy(float) / 10.0,
@@ -200,8 +217,11 @@ else:
                                     if len(info["native_pairs"]) else [0, 0, 0]),
                    n_tail_res=int(info["tail"].sum()), E_before_min=e0, E_after_min=e1, L0_nm=L0,
                    build_s=time.time() - t0, prot=prots, **{k: v for k, v in info.items() if k.startswith("base_steps_")},
+                   **({} if bonds is None else dict(n_dyad_bonds=np.bincount(bonds["oct"], minlength=n_oct).tolist())),
                    **(arr_setup(x) if arr else {})),
               open("setup.json", "w"), indent=1)
+    if bonds is not None:
+        bonds.to_csv("dyad_bonds.csv", index=False)
     if arr:
         info["native_pairs"].to_csv("native_pairs.csv", index=False)
         open("obs.csv", "w").write(",".join(obs_cols) + "\n")
@@ -225,6 +245,8 @@ if a.fd_check:
     classes = {"core CA": idx.core, "tail CA": np.setdiff1d(idx.prot, idx.core), "DNA P": np.where(lt[:nm] == 1)[0],
                "DNA S": np.where(lt[:nm] == 2)[0], "DNA base": np.where((lt[:nm] >= 3) & (lt[:nm] <= 6))[0],
                "pull end": idx.end2, "Na": np.where(lt == 35)[0], "Mg": np.where(lt == 36)[0], "Cl": np.where(lt == 37)[0]}
+    if bonds is not None:
+        classes["dyad S"] = bonds["dna_site"].unique(); classes["dyad CA"] = bonds["ca"].unique()
     groups = sorted(set(f.getForceGroup() for f in system.getForces()))
     h = 1e-5   # nm
     worst = {}

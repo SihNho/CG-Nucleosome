@@ -68,6 +68,25 @@ def native_contact_force(pairs, group=4):
     return f
 
 
+def dyad_bond_force(idx, dyads, xyz, half_bp=5, cutoff=1.2, k=100.0, group=21):
+    """Optional springs between the DNA around each dyad and the H3/H4 core (not in the authors' model; default off).
+    Pairs: sugar sites of bp dyad - half_bp .. dyad + half_bp and core CA of H3/H4 of the same octamer that are closer
+    than cutoff (nm) in xyz (the built coordinates, nm, before minimisation). E = k/2 (r - r0)^2, r0 = built distance,
+    k in kJ/mol/nm^2; never breaks. All other terms, including the nonbonded terms between these pairs, are unchanged.
+    Returns the force and a DataFrame oct, bp, bp_from_dyad, strand, dna_site, ca, r0_nm."""
+    f = mm.HarmonicBondForce(); rows = []
+    for j, d in enumerate(dyads):
+        tet = idx.oct_sub[j]["T"] if hasattr(idx, "oct_sub") else idx.sub["T"]
+        for bp in range(d - half_bp, d + half_bp + 1):
+            for strand, nuc in ((1, idx.s1[bp]), (2, idx.s2[idx.nbp - 1 - bp])):
+                s = int(nuc[-2])                       # sites of a nucleotide: (P), S, base
+                r = np.linalg.norm(xyz[tet] - xyz[s], axis=1)
+                for c, r0 in zip(tet[r < cutoff], r[r < cutoff]):
+                    f.addBond(s, int(c), float(r0), float(k)); rows.append((j, bp, bp - d, strand, s, int(c), float(r0)))
+    f.setUsesPeriodicBoundaryConditions(True); f.setForceGroup(group)
+    return f, pd.DataFrame(rows, columns=["oct", "bp", "bp_from_dyad", "strand", "dna_site", "ca", "r0_nm"])
+
+
 def template_from_superset(target_atoms, template_pdb):
     """CG template coordinates for a WC-paired duplex (chains in order: strand 1, strand 2) whose strand-1 sequence
     occurs once in strand 1 of a longer x3dna-built CG template (e.g. an array's cg_dna_template.pdb).
